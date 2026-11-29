@@ -215,6 +215,8 @@ static void filter(u8 *l, s32 mode)
     l[8] = mask;
 }
 
+#include "song_fallback.c"
+
 /* after FUN_00213550 (the game's folder lists): which charts of the added songs this context lists, songs and lamp
  * masks per virtual folder; EMPRESS songs of our folders out of the EMPRESS folder */
 void fold_build(u8 *ctx)
@@ -222,44 +224,84 @@ void fold_build(u8 *ctx)
 #ifdef SELECT_PROFILE
     unsigned profile_start=sp_span();
 #endif
-    s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, vf;
+    s32 mode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), n = I32(ctx + 4), i, k, d, r, vf;
+    u8 emp_bits[FIRST];
     pool_t *p = pool_of(ctx, 1);
     window_reset();
     for (vf = 0; vf < NVF; vf++)
         for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
+    sf_emp_bits(ctx, emp_bits);
     for (i = 0; i < n; i++) {                           /* EMPRESS songs of our folders (the game's song list) */
         s32 s = ctx[0x1f8 + i];
         d = ctx[9 + i];
         vf = s < FIRST ? sdb.emp_fold[s] : NOFOLD;
         if (vf < NFOLD && d < 5) {
-            p->cnt[vf][d]++;
-            p->mask[vf][d] &= lamp_mask(s, d, mode);
+            if (d == 3) {
+                p->cnt[vf][3]++;
+                p->mask[vf][3] &= lamp_mask(s, 3, mode);
+            } else if (sf_diff_rank(d) >= 0) {
+                s32 sel = 0;
+                for (r = 0; r < 4; r++) {
+                    if (sf_fallback_diff(emp_bits[s], sf_ranked[r]) == d) sel |= 1 << r;
+                    LOOP_PAD();
+                }
+                if (sel) {
+                    u32 lm = lamp_mask(s, d, mode);
+                    for (r = 0; r < 4; r++) {
+                        if (sel >> r & 1) {
+                            s32 td = sf_ranked[r];
+                            p->cnt[vf][td]++;
+                            p->mask[vf][td] &= lm;
+                        }
+                        LOOP_PAD();
+                    }
+                }
+            }
         }
         LOOP_PAD();
     }
     for (k = 0; k < (s32)sdb.n_new; k++) {              /* added songs, asked through the probe alias */
         u8 bits = 0;
+        u32 lm[5];
         if (sdb.var_main && sdb.var_main[k] != NOSLOT) { p->listed[k] = 0; continue; }   /* variants: no folder */
         sdb.slot_of[PROBE] = k;
         for (d=0;d<20;d++) {memcpy_(save_of(PROBE,0,0)+d*0x1c,slot_save(k,d/5,d%5),0x1c);LOOP_PAD();}
         for (d = 0; d < 5; d++) { LOOP_PAD();
-            if (d != 3 && chart_listed(ctx, PROBE, d)) bits |= 1 << d;
+            lm[d] = 0xff;
+            if (d != 3 && chart_listed(ctx, PROBE, d)) {
+                bits |= 1 << d;
+                lm[d] = lamp_mask(PROBE, d, mode);
+            }
             LOOP_PAD();
         }
         p->listed[k] = bits;
-        for (d = 0; d < 5; d++) { LOOP_PAD();
-            if (bits >> d & 1) {
-                u32 lm = lamp_mask(PROBE, d, mode);
-                for (vf = 0; vf < NVF; vf++) {
-                    s32 vd = one_list(vf) ? 0 : d;
-                    if (in_vf(p, k, d, vf, d, dp, mode)) {
-                        p->cnt[vf][vd]++;
-                        p->mask[vf][vd] &= lm;
+        if (bits) {
+            s32 f_ver = sdb.slot_fold[k], f_alpha = VF_ALPHA + alpha(sdb.recs[k * 0x134]);
+            for (d = 0; d < 5; d++) { LOOP_PAD();
+                if (bits >> d & 1) {
+                    for (vf = VF_LEVEL; vf < VF_ALPHA; vf++) {
+                        if (in_vf(p, k, d, vf, d, dp, mode)) {
+                            p->cnt[vf][0]++;
+                            p->mask[vf][0] &= lm[d];
+                        }
+                        LOOP_PAD();
                     }
-                    LOOP_PAD();
+                    if (in_vf(p, k, d, VF_NOPLAY, d, dp, mode)) {
+                        p->cnt[VF_NOPLAY][0]++;
+                        p->mask[VF_NOPLAY][0] &= lm[d];
+                    }
                 }
+                LOOP_PAD();
             }
-            LOOP_PAD();
+            for (r = 0; r < 4; r++) {
+                s32 td = sf_ranked[r], actual = sf_fallback_diff(bits, td);
+                if (actual >= 0) {
+                    if (f_ver < NFOLD) { p->cnt[f_ver][td]++; p->mask[f_ver][td] &= lm[actual]; }
+                    p->cnt[VF_ALL][td]++; p->mask[VF_ALL][td] &= lm[actual];
+                    p->cnt[f_alpha][td]++; p->mask[f_alpha][td] &= lm[actual];
+                }
+                LOOP_PAD();
+            }
         }
         LOOP_PAD();
     }
@@ -269,6 +311,7 @@ void fold_build(u8 *ctx)
         filter(ctx + 11000 + d * LIST, mode);         /* folder 2 = OLD VERSION (hidden) */
         LOOP_PAD();
     }
+    sf_rebuild_native(ctx, mode);
 #ifdef SELECT_PROFILE
     if(profile_start)sp_note(10,1,sp_span()-profile_start,sdb.n_new,mode,dp,n,0,0,0);
 #endif
@@ -348,20 +391,27 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
     riv = rival_idx() - 2;
     if (vf < VF_LEVEL) {                                /* our folder: its EMPRESS songs from the song list */
         s32 m = I32(ctx + 4);
+        u8 emp_bits[FIRST];
+        sf_emp_bits(ctx, emp_bits);
         for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
         for (i = 0; i < m; i++) {
-            s32 s = ctx[0x1f8 + i];
-            if (s < FIRST && sdb.emp_fold[s] == vf && ctx[9 + i] == d)
-                tally(ctx, s, d, save_rec(s, smode, d), riv, grade, lamp, rv);
+            s32 s = ctx[0x1f8 + i], ed = ctx[9 + i];
+            if (s < FIRST && sdb.emp_fold[s] == vf && ed == sf_fallback_diff(emp_bits[s], d))
+                tally(ctx, s, ed, save_rec(s, smode, ed), riv, grade, lamp, rv);
             LOOP_PAD();
         }
     }
     for (k = 0; k < (s32)sdb.n_new; k++) {
-        s32 a = sdb.alias_of[k];
-        for (e = one_list(vf)?0:d; e < (one_list(vf)?5:d+1); e++) {
-            if (in_vf(p, k, e, vf, d, dp, smode))
+        if (one_list(vf)) {
+            for (e = 0; e < 5; e++) {
+                if (in_vf(p, k, e, vf, d, dp, smode))
+                    tally(ctx, -1, e, slot_save(k, smode, e), riv, grade, lamp, rv);
+                LOOP_PAD();
+            }
+        } else {
+            e = sf_fallback_diff(p->listed[k], d);
+            if (e >= 0 && in_vf(p, k, e, vf, e, dp, smode))
                 tally(ctx, -1, e, slot_save(k, smode, e), riv, grade, lamp, rv);
-            LOOP_PAD();
         }
         LOOP_PAD();
     }

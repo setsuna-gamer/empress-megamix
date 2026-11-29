@@ -98,3 +98,28 @@
   - `F:\Games\ISO\PS2\MEGAMIX` の HostFS ランタイムも最新版へ更新。
   - 追加 ISO 組み込み: `10th style` (`1,421` files) および `12 HAPPY SKY` (`1,523` files) の追加パックを `F:\Games\ISO\PS2\MEGAMIX-packs\{10th,12th}` へビルドし、`F:\Games\ISO\PS2\MEGAMIX` へインストール。全 15 ディスク構成で `megamix.py verify` (`Installation verified`) PASS。
 
+---
+
+## 2026-11-29: 選曲リストの難易度フォールバック表示（`progre/iidx-cs-archive` 機能の取り込み）
+- **概要**:
+  - `progre/iidx-cs-archive` (v0.3.0) で追加された「選択中の難易度（NORMAL / HYPER / ANOTHER / BLACK）の譜面が存在しない曲も、代替譜面で曲リストに表示する仕組み」を EMPRESS (SLPM_552.21) + MEGAMIX アーキテクチャ向けに移植・統合。
+  - **フォールバック規則**: 順位 `NORMAL (0) < HYPER (1) < ANOTHER (2) < BLACK (4)` とし、選択難易度の譜面が無い場合は下方向で最も近い譜面、下にも無ければ上方向で最も近い譜面を表示する（`BEGINNER (3)` は除外）。
+  - **対象フォルダ**: 1 楽曲ごとに並ぶ難易度別フォルダすべて（`ALL VERSION (0)`, `EMPRESS (1)`, `OLD VERSION (2)`, `A-Z (15..21)`, `FAVORITE (37..38)`, MEGAMIX 独自フォルダ `59..77`）。`LEVEL 1-12` や `NO PLAY` のような全難易度混在 1 本リストは従来通り。
+- **実装内容**:
+  - `tools/offdisc/song_fallback.c`:
+    - `sf_fallback_diff()`: 曲の所持譜面ビットマスクと選択難易度から表示すべき実譜面難易度を決定。
+    - `sf_is_song_category()`: 1 楽曲ごとフォルダ判定。
+    - `sf_rebuild_native()` / `sf_rebuild_native_group()`: EMPRESS ネイティブ曲のフォルダリスト（`ALL`, `EMPRESS`, `OLD`, `A-Z`, `FAVORITE`）を `record 0` 順を保ったまま 4 難易度分再構築し、フォルダランプマスクも再集計。
+    - `sf_close_body()` (`0x18c7b4`, `0x18c920` フック): フォルダを閉じるとき、フォールバック曲にカーソルを合わせていても開いたときの元難易度枠 (`sf_saved[1]`) へ復元。
+    - `sf_cursor_body()` (`0x19012c` フック): 演奏復帰時に `(song, folder_diff)` で照合できなかった場合、曲 ID のみでフォールバック行を探してカーソルと現在難易度枠を同期。
+    - `sf_select_body()` (`0x194e4c` フック): SELECT で難易度切替時、途中の難易度が欠けた曲（N+A のみ等）でも曲が実際に持つ次の難易度枠へ正しく巡回。
+  - `tools/offdisc/songdb.c`, `tools/offdisc/song_window.c`:
+    - `fold_build()`, `fold_copy()`, `fold_stats()` にフォールバック規則を統合し、MEGAMIX 追加曲（ローリングウィンドウ含む）と EMPRESS ネイティブ曲の双方で曲数・フォルダランプ・フォルダ統計・曲リスト表示・ソート順を完全に整合。
+  - `tools/offdisc/songdb.S`, `tools/offdisc/build_vdisc.py`, `tools/offdisc/reference-words.json`:
+    - `sf_build_entry_hook` (`0x18fd40`), `sf_resume_hook` (`0x19229c`), `sf_close_hook` (`0x18c7b4`, `0x18c920`), `sf_cursor_hook` (`0x19012c`), `sf_select_hook` (`0x194e4c`) の全 5 フック（18 参照ワード、すべて `EMP.ISO` の `SLPM_552.21` と照合済み）を登録。
+- **検証・ビルド結果**:
+  - `song_fallback.c` の C 単体テスト（`-Wall -Wextra -Werror -UNDEBUG`、`sf_fallback_diff` / `sf_is_song_category` / `sf_rebuild_native_group` の曲順・フォールバック・ランプ集計）PASS。
+  - `ci/seal_source.py` / `ci/audit.py` / `ci/render_guides.py --check` PASS。
+  - 全 6 ターゲット R5900 ランタイム (`console/host` × `quiet/prep/debug`) およびオフラインキャッシュエンジンビルド PASS、`dist/megamix.zip` (`16,107,611 B`, `sha256: a3f78b72554a0182f92306cfece09da54381abc3d742291b32514ea461bc0e5f`) を再生成。
+  - `F:\Games\ISO\PS2\MEGAMIX\launcher\vdisc*.{bin,txt}` の HostFS ランタイムも最新版へ更新済み。
+

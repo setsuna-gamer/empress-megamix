@@ -299,6 +299,24 @@ HOOKS[0x1e69dc]=(JAL(0x205d40),'jal','bd_notes_linked_hook')
 for va,w0,w1,sym in ((0x1942b0,0x27bdff80,0x3c020026,'bd_decide_draw_hook'),(0x1ead00,0x27bdfff0,0xffbf0000,'bd_mode_flags_hook'),(0x1e5040,0x27bdffc0,0xffbf0030,'bd_pacemaker_hook')):
     assert va not in HOOKS and va+4 not in HOOKS
     HOOKS[va]=(w0,'j',sym);HOOKS[va+4]=(w1,None,None)
+# 1-song-per-row folder difficulty fallback: remember folder difficulty across
+# fallback-chart play/close, match fallback rows on return, and cycle SELECT
+# through a song's actually present difficulty slots.
+HOOKS[0x18fd40]=(0x27bdff90,'j','sf_build_entry_hook')
+HOOKS[0x18fd44]=(0x3c030026,None,None)
+HOOKS[0x19229c]=(JAL(0x18fd40),'jal','sf_resume_hook')
+HOOKS[0x18c7b4]=(0x8f828738,'jal','sf_close_hook')
+HOOKS[0x18c7b8]=(0x24030008,None,None)
+HOOKS[0x18c7bc]=(0xac43003c,None,None)
+HOOKS[0x18c920]=(0x8f838738,'jal','sf_close_hook')
+HOOKS[0x18c924]=(0x24040008,None,None)
+HOOKS[0x18c928]=(0xac64003c,None,None)
+HOOKS[0x19012c]=(0x8f828738,'jal','sf_cursor_hook')
+HOOKS[0x190130]=(0x8c450008,None,None)
+HOOKS[0x194e4c]=(0x8e820054,'jal','sf_select_hook')
+for va,orig in ((0x194e50,0x24420001),(0x194e54,0xae820054),(0x194e58,0x8e820054),
+                (0x194e5c,0x0051082a),(0x194e60,0x50200001),(0x194e64,0xae800054)):
+    HOOKS[va]=(orig,None,None)
 # Wrap the two FREE single-chart update callers, leaving optional profiler/
 # diagnostic entry hooks composable. Native held exit and I/O-draining phase6
 # are untouched. RESULT's confirmed panel choice is a separate boundary.

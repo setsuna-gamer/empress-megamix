@@ -1758,6 +1758,75 @@ bd_pacemaker_obj:
         jr $ra
         lw $2, -0x77e0($gp)
 
+        # 1-song-per-row folder difficulty fallback hooks
+        .globl sf_build_entry_hook
+sf_build_entry_hook:
+        lui $8, %hi(sf_saved)
+        addiu $8, $8, %lo(sf_saved)
+        sw $5, 0($8)
+        sw $7, 4($8)
+        addiu $29, $29, -112
+        j 0x18fd48
+        lui $3, 0x26
+
+        .globl sf_resume_hook
+sf_resume_hook:
+        lui $8, %hi(sf_saved)
+        addiu $8, $8, %lo(sf_saved)
+        lw $9, 0($8)
+        bne $9, $5, 1f
+        nop
+        sltiu $1, $5, 3
+        bne $1, $0, 2f
+        addiu $1, $5, -15
+        sltiu $1, $1, 7
+        bne $1, $0, 2f
+        addiu $1, $5, -37
+        sltiu $1, $1, 2
+        bne $1, $0, 2f
+        addiu $1, $5, -FOLD0
+        sltiu $1, $1, NFOLD
+        beq $1, $0, 1f
+        nop
+2:      lw $7, 4($8)
+1:      j sf_build_entry_hook
+        nop
+
+        .globl sf_close_hook
+sf_close_hook:
+        SAVE
+        jal sf_close_body
+        move $4, $17
+        RESTORE
+        jr $31
+        nop
+
+        .globl sf_cursor_hook
+sf_cursor_hook:
+        SAVE
+        move $4, $18
+        move $5, $19
+        move $6, $20
+        jal sf_cursor_body
+        move $7, $21
+        RESTORE
+        move $21, $2
+        lw $2, -0x78c8($28)
+        jr $31
+        lw $5, 8($2)
+
+        .globl sf_select_hook
+sf_select_hook:
+        SAVE
+        move $4, $18
+        move $5, $19
+        jal sf_select_body
+        move $6, $20
+        RESTORE
+        move $17, $2
+        jr $31
+        nop
+
         ASSET_HOOK qr_play_hook, qr_play_call
         ASSET_HOOK qr_decision_hook, qr_decision_call
         ASSET_HOOK qr_choice_hook, qr_choice_call

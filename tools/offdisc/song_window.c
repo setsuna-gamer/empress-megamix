@@ -191,19 +191,30 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     if (!window_storage()) {I32(ctx+0x1fb84)=0;return;}
     l=game_list(ctx,vf,d);
     if (!l)l=ctx;
-    for (i=0;i<I32(l+4);i++) {
-        s32 s=l[0x1f8+i],ed=l[9+i];
-        if (s<FIRST && (vf>=VF_LEVEL || (sdb.emp_fold[s]==vf && ed==d))) {
-            window.rows[n].key=s;window.rows[n].diff=ed;n++;
-        }
-        LOOP_PAD();
-    }
-    for (k=0;k<(s32)sdb.n_new;k++) {
-        for (e=one_list(vf)?0:d;e<(one_list(vf)?5:d+1);e++) {
-            if (in_vf(p,k,e,vf,d,dp,smode)) {
-                window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;
+    {
+        u8 emp_bits[FIRST];
+        if (vf<VF_LEVEL)sf_emp_bits(ctx,emp_bits);
+        for (i=0;i<I32(l+4);i++) {
+            s32 s=l[0x1f8+i],ed=l[9+i];
+            if (s<FIRST && (vf>=VF_LEVEL || (sdb.emp_fold[s]==vf && ed==sf_fallback_diff(emp_bits[s],d)))) {
+                window.rows[n].key=s;window.rows[n].diff=ed;n++;
             }
             LOOP_PAD();
+        }
+    }
+    for (k=0;k<(s32)sdb.n_new;k++) {
+        if (one_list(vf)) {
+            for (e=0;e<5;e++) {
+                if (in_vf(p,k,e,vf,d,dp,smode)) {
+                    window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;
+                }
+                LOOP_PAD();
+            }
+        } else {
+            e=sf_fallback_diff(p->listed[k],d);
+            if (e>=0 && in_vf(p,k,e,vf,e,dp,smode)) {
+                window.rows[n].key=SONG_KEY+k;window.rows[n].diff=e;n++;
+            }
         }
         LOOP_PAD();
     }
