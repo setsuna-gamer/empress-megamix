@@ -150,7 +150,7 @@ static __attribute__((noinline)) void menu_close(u32 save)
     }
     menu.active=2;menu.release=1;menu.edit=0;menu.held=0;
 }
-static u32 menu_rows(void){return menu.page==MENU_FHS?3:menu.page==MENU_GAME?5:menu.page==MENU_PLAYER?(MENU_PREVIEW_ROW?4:7):menu.page==MENU_PATTERN?11:menu.page==MENU_ROOT?7+MENU_PREVIEW_ROW:6;}
+static u32 menu_rows(void){return menu.page==MENU_FHS?3:menu.page==MENU_GAME?6:menu.page==MENU_PLAYER?(MENU_PREVIEW_ROW?4:7):menu.page==MENU_PATTERN?11:menu.page==MENU_ROOT?7+MENU_PREVIEW_ROW:6;}
 static void menu_back(void){
  if(menu.page==MENU_FHS){menu.page=MENU_PLAYER;menu.row=MENU_PREVIEW_ROW?1:3;}
  else if(menu.page==MENU_PATTERN){menu.page=MENU_LANE;menu.row=3;menu.capture=0;}
@@ -172,7 +172,11 @@ static void menu_change(int delta){
   else if(menu.row==4&&fs_dp())menu.field^=1;
   return;
  }
- if(menu.page==MENU_GAME){if(menu.row==3)menu.draft.quick_retry[menu.owner]^=1;else if(nm_available()&&menu.row<3){nm_change(&menu.native,menu.row+1,menu.owner,delta);nm_encode(&menu.draft,&menu.native);}return;}
+ if(menu.page==MENU_GAME){if(menu.row==3)menu.draft.quick_retry[menu.owner]^=1;
+#ifndef MOD_MENU_TEST
+  else if(menu.row==4&&!fs_dp()&&nm_style()>=4){bd_enabled^=1;if(bd_enabled){u32 d=bd_ms_p1_diff();bd_p2_diff=(d<=2u||d==4u)?d:0u;}}
+#endif
+  else if(nm_available()&&menu.row<3){nm_change(&menu.native,menu.row+1,menu.owner,delta);nm_encode(&menu.draft,&menu.native);}return;}
  if(menu.page==MENU_PLAYER){if(menu.row==(MENU_PREVIEW_ROW?2:5)){menu.draft.lift[menu.owner]^=1;return;}if(menu.row==0){if(menu.owner)menu.draft.gas2^=1;else menu.draft.gas^=1;}
   else if(!MENU_PREVIEW_ROW){u32 s=menu.owner;if(menu.row==1)menu.draft.type[s]=(menu.draft.type[s]+(delta<0?3:1))&3;else if(menu.row==2){if(s)menu.draft.counters2^=1;else menu.draft.counters^=1;}else if(menu.row==4)menu.draft.bpm_notice[s]=(menu.draft.bpm_notice[s]+(delta<0?4:1))%5;}
   return;}
@@ -229,6 +233,9 @@ static u32 menu_update(u8 *scene)
     fhs.live=0;
 #endif
     lq.live=0;
+#ifndef MOD_MENU_TEST
+    bd_live=0;
+#endif
 #if !defined(MOD_MENU_TEST) || defined(QUICK_RETRY_TEST)
     qr_select_clear();
 #endif
@@ -359,7 +366,13 @@ static void menu_row_text(u32 i,u32 s,char *line,u32 *pink_out,u32 *pattern_out)
  u32 pink=0,pattern=0;
 
         if(menu.page==MENU_FHS){u32 flags=menu.draft.fhs[s];if(i==0)menu_line(line,"FLOATING HI-SPEED: ",flags&FH_MASTER?"ON":"OFF");else if(i==1)menu_line(line,"LOCK COVER / START RESET: ",!(flags&FH_MASTER)?"FHS REQUIRED":flags&FH_LOCK?"ON":"OFF");else menu_line(line,"BACK","");}
-        else if(menu.page==MENU_GAME){if(i==0){menu_line(line,"REGUL SPEED: ",menu.native.regul?"ON":"OFF");pink=1;}else if(i==1){const char *v[3]={"OFF","HYPER","ANOTHER"};menu_line(line,"GAMBOL TIMING: ",v[menu.native.gambol]);}else if(i==2)menu_line(line,"HAZARD: ",menu.native.hard[s]==2?"ON":menu.native.hard[s]==1?"OFF":"SELECT HARD FIRST");else if(i==3)menu_line(line,"QUICK RETRY: ",menu.draft.quick_retry[s]?"ON":"OFF");else menu_line(line,"BACK","");}
+        else if(menu.page==MENU_GAME){if(i==0){menu_line(line,"REGUL SPEED: ",menu.native.regul?"ON":"OFF");pink=1;}else if(i==1){const char *v[3]={"OFF","HYPER","ANOTHER"};menu_line(line,"GAMBOL TIMING: ",v[menu.native.gambol]);}else if(i==2)menu_line(line,"HAZARD: ",menu.native.hard[s]==2?"ON":menu.native.hard[s]==1?"OFF":"SELECT HARD FIRST");else if(i==3)menu_line(line,"QUICK RETRY: ",menu.draft.quick_retry[s]?"ON":"OFF");else if(i==4){
+#ifndef MOD_MENU_TEST
+         menu_line(line,"SPLIT BATTLE DIFF: ",(!fs_dp()&&nm_style()>=4)?(bd_enabled?"ON":"OFF"):"2P BATTLE ONLY");
+#else
+         menu_line(line,"SPLIT BATTLE DIFF: ","OFF");
+#endif
+        }else menu_line(line,"BACK","");}
         else if(menu.page==MENU_PLAYER){if(i==0)menu_line(line,"GAUGE AUTO SHIFT: ",mm_gas(&menu.draft,s)?"ON":"OFF");else if(i==(MENU_PREVIEW_ROW?2:5))menu_line(line,"LIFT: ",menu.draft.lift[s]?"ON":"OFF");else if(MENU_PREVIEW_ROW)menu_line(line,i==1?"FLOATING HI-SPEED  >":"BACK","");else if(i==1)menu_line(line,"FAST/SLOW: ",types[menu.draft.type[s]]);else if(i==2)menu_line(line,"F/S COUNTERS: ",mm_counters(&menu.draft,s)?"ON":"OFF");else if(i==4)menu_line(line,"BPM CHANGE NOTICE: ",bpmtypes[menu.draft.bpm_notice[s]]);else menu_line(line,i==3?"FLOATING HI-SPEED  >":"BACK","");}
         else if(menu.page==MENU_LANE){u32 m=menu.draft.lane[s];if(i==0){menu_line(line,"ARRANGEMENT: ",m<9?lq_names[m]:"NATIVE");pink=m==4||m==5;}else if(i==1){u32 r=menu.native.random[s];menu_line(line,r>=3?"S-RAN+: ":"RANDOM+: ",m>=6?"NATIVE ARRANGEMENT ONLY":!nm_plus_allowed(s)?"ASSIST INCOMPATIBLE":!r?"SELECT RANDOM / S-RAN":(r==2||r==4)?"ON":"OFF");pink=1;}else if(i==2){menu_line(line,"MIRROR+: ",!nm_plus_allowed(s)?"ASSIST INCOMPATIBLE":!menu.native.mirror[s]?"SELECT MIRROR FIRST":menu.native.mirror[s]==2?"ON":"OFF");pink=1;}else if(i==3)menu_line(line,"TRAINER PATTERN",m>=7?"  >":"  (SELECT TRAINER)");else if(i==4)menu_line(line,"FIELD: ",fs_dp()?(menu.field?"RIGHT":"LEFT"):s?"PLAYER 2":"PLAYER 1");else menu_line(line,"BACK","");}
         else if(menu.page==MENU_PATTERN){if(i<7){char label[16]="LANE 0: ";label[5]='1'+i;u32 colour=menu.draft.lane[s]==LQ_COLOUR;char glyph[2]={colour?(menu.seq[i]?'B':'W'):'1'+menu.seq[i],0};menu_line(line,label,glyph);pattern=1;}else {const char *v[]={"RECORD KEY SEQUENCE","APPLY PATTERN","RESET PATTERN","BACK"};menu_line(line,v[i-7],"");}}
@@ -420,6 +433,55 @@ static void menu_draw(u8 *scene)
  short panel[4]={72,64,496,386};menu_native_rect(panel,0x100810,90,3);
 }
 
+#ifndef MOD_MENU_TEST
+/* Draw compact 1P / 2P owner tags cleanly below the difficulty hexagons (y=334)
+ * so they never overlap BPM above, complementing the native DECIDE? sprites
+ * drawn by bd_decide_draw_call (0x1942b0). */
+static void bd_draw_decide(u8 *scene)
+{
+    (void)scene;
+    if(!bd_enabled || fs_dp() || nm_style()<4 || !fs_font_ready() || !MS_STATE)return;
+    if(*(u32 *)(MS_STATE+0x38)==0u)return;
+    u32 d1=bd_ms_p1_diff();
+    if(d1==3u || d1>4u)d1=0u;
+    if(bd_p2_diff==3u || bd_p2_diff>4u)bd_p2_diff=d1;
+    u32 d2=bd_p2_diff;
+    u32 c1=bd_hex_col(d1), c2=bd_hex_col(d2);
+    s32 cx1=154+(s32)c1*75, cx2=154+(s32)c2*75;
+    if(c1==c2){
+        short p1b[4]={(short)(cx1-28),334,24,13};
+        short p2b[4]={(short)(cx1+4),334,24,13};
+        menu_native_rect(p1b,0x501818,85,3);
+        menu_native_rect(p2b,0x102860,85,3);
+        fs_text_sized("1P",4,cx1-23,335,100,7,0,2,0,0);
+        fs_text_sized("2P",1,cx1+9,335,100,7,0,2,0,0);
+        if(d1!=d2){
+            short b2[4]={(short)(cx2-28),349,56,13};
+            menu_native_rect(b2,0x081840,85,3);
+            fs_text_sized(d2==4u?"2P:BLK":"2P:ANO",1,cx2-21,350,100,7,0,2,0,0);
+        }
+    }else{
+        short p1b[4]={(short)(cx1-13),334,26,13};
+        short p2b[4]={(short)(cx2-13),334,26,13};
+        menu_native_rect(p1b,0x501818,85,3);
+        menu_native_rect(p2b,0x102860,85,3);
+        fs_text_sized("1P",4,cx1-7,335,100,7,0,2,0,0);
+        fs_text_sized("2P",1,cx2-7,335,100,7,0,2,0,0);
+    }
+    if(I32(MS_STATE+0x3c)==3 && d1!=d2){
+        s32 sid=I32(MS_STATE+0x28);
+        if(song_catalog_row(sid)>=0){
+            u32 lba2=0, bytes2=0;
+            if(!bd_eligible(sid,d1,d2,&lba2,&bytes2)){
+                short wb[4]={(short)(cx2-26),349,52,13};
+                menu_native_rect(wb,0x401010,85,3);
+                fs_text_sized("2P:SAME",3,cx2-24,350,100,7,0,2,0,0);
+            }
+        }
+    }
+}
+#endif
+
 unsigned long long menu_draw_call(FS_ARGS)
 {
 #ifdef PVE_PRESENT
@@ -435,7 +497,13 @@ unsigned long long menu_draw_call(FS_ARGS)
 #ifdef PVE_PRESENT
     if(ui_active==2)return r;
 #endif
-    if(p&&menu_eligible((u8 *)(unsigned long)a))lq_commands();menu_draw((u8 *)(unsigned long)a);
+    if(p&&menu_eligible((u8 *)(unsigned long)a)){
+     lq_commands();
+#ifndef MOD_MENU_TEST
+     if(!menu.active)bd_draw_decide((u8 *)(unsigned long)a);
+#endif
+    }
+    menu_draw((u8 *)(unsigned long)a);
 #ifdef SELECT_PROFILE
     sp_draw();
 #endif

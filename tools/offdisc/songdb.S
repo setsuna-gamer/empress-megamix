@@ -1736,6 +1736,28 @@ fhs_ab_set_body:
         GSM_BODY lq_allscr_body, 0x3c02007a, 0x904232c8, 0x205b88
 
         ASSET_HOOK lq_note_link_hook, lq_note_link
+        ASSET_HOOK bd_select_btn_hook, bd_select_btn
+        ASSET_HOOK bd_decide_draw_hook, bd_decide_draw_call
+        GSM_BODY bd_decide_draw_body, 0x27bdff80, 0x3c020026, 0x1942b8
+        ASSET_HOOK bd_chart_parse_hook, bd_chart_parse
+        ASSET_HOOK bd_mode_flags_hook, bd_mode_flags_call
+        GSM_BODY bd_mode_flags_body, 0x27bdfff0, 0xffbf0000, 0x1ead08
+        ASSET_HOOK bd_notes_linked_hook, bd_notes_linked
+        ASSET_HOOK bd_pacemaker_hook, bd_pacemaker_call
+        GSM_BODY bd_pacemaker_body, 0x27bdffc0, 0xffbf0030, 0x1e5048
+
+        .globl bd_clear_battle_mirror
+bd_clear_battle_mirror:
+        lbu $2, -0x77a4($gp)
+        andi $2, $2, 0xffef
+        jr $ra
+        sb $2, -0x77a4($gp)
+
+        .globl bd_pacemaker_obj
+bd_pacemaker_obj:
+        jr $ra
+        lw $2, -0x77e0($gp)
+
         ASSET_HOOK qr_play_hook, qr_play_call
         ASSET_HOOK qr_decision_hook, qr_decision_call
         ASSET_HOOK qr_choice_hook, qr_choice_call

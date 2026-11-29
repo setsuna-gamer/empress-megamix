@@ -142,5 +142,5 @@ def title_card(atlas,texts):
     for y in range(384):
         for x in range(384):raw[1024+offset(x,y,384)]=im.p[y*384+x]
     packed=[lzss_encode(meta,48),lzss_encode(bytes(raw),48)]
-    header=struct.pack('<HH',20,1)+b''.join(struct.pack('<II',len(r),len(c)) for r,c in zip((meta,raw),packed))
+    header=struct.pack('<HHI',24,1,0)+b''.join(struct.pack('<II',len(r),len(c)) for r,c in zip((meta,raw),packed))
     return header+b''.join(packed)

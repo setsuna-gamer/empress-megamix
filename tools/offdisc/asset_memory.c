@@ -452,11 +452,15 @@ void asset_workspace_exit(s32 big)
 void asset_unpack(void *request,u32 *entry)
 {
     const u8 *input=asset_input(request),*packed;
-    const u32 *sizes=(const u32 *)(input+8);
-    u32 n=*(const u16 *)(input+2),total,meta=sizes[0],i,offset;
+    u32 data_off=*(const u16 *)input;
+    u32 n=*(const u16 *)(input+2),total,meta=0,i,offset;
+    const u32 *sizes;
     u8 *base,*sheet;
     asset_parts_t *parts=0;
-    if(n>32 || !meta || meta>0x2000000u)goto failed;
+    if(n>32 || (data_off!=16+n*8 && data_off!=12+n*8))goto failed;
+    sizes=(const u32 *)(input+data_off-(n+1)*8);
+    meta=sizes[0];
+    if(!meta || meta>0x2000000u)goto failed;
     total=meta;
     for(i=0;i<n;i++) {
         if(sizes[2+i*2]>0x2000000u-total)goto failed;
@@ -477,7 +481,7 @@ void asset_unpack(void *request,u32 *entry)
         }
         asset_memory.split_loads++;
     }
-    packed=input+16+n*8;
+    packed=input+data_off;
     asset_decode(base,packed,meta);
     entry[0]=(u32)base;
     asset_register(entry); /* original sprite/animation/track pointer relocation */
@@ -648,7 +652,7 @@ int asset_queue(u32 *q)
         if(sizes[2+i*2]>0x2000000u-total)return 0;
         total+=sizes[2+i*2];LOOP_PAD();
     }
-    if(total<=0x700000)return 0;
+    if(total<=0x700000 && !asset_workspace_trimmed)return 0;
     offset=(meta+15)&~15u;
     base=asset_alloc(offset+sizeof(asset_parts_t));
     if(!base)goto failed_queue;

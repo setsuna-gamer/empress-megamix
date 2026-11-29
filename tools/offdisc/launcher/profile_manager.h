@@ -312,8 +312,11 @@ static int pm_ui(unsigned nb)
             else if(pm_cursor==pm_count+1 && pm_page){pm_page--;pm_cursor=0;pm_list();}
             else if(pm_cursor==pm_count+2){pm_browsing=0;pm_cursor=2;}
         }else if(pm_cursor==1){
-#ifdef MMCE_BENCH
+#if defined(MMCE_BENCH)
             pm_edit=0;pm_changing=0;strcpy(pm_game_id,selected_game_id);
+#elif defined(PORTABLE_LAUNCHER)
+            if(dl_mmce_active){pm_edit=0;pm_changing=0;strcpy(pm_game_id,selected_game_id);}
+            else snprintf(pm_status,sizeof pm_status,"Game ID requires a compatible memory-card adapter");
 #else
             snprintf(pm_status,sizeof pm_status,"Game ID requires a compatible memory-card adapter");
 #endif

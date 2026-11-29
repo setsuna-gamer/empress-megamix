@@ -341,9 +341,14 @@ def finalize_base(stage, manifest):
     activate_indexes(stage, state)
 
 
+def _reusable_empty_dir(path):
+    return path.exists() and not path.is_symlink() and path.is_dir() and path != path.parent and not any(path.iterdir())
+
+
 def build(iso, output, bundle, target='console', progress=print, fonts=None):
     output=Path(output).absolute()
-    if output.exists()or output.is_symlink():raise ValueError('Output already exists. Choose a new directory; use install to add a pack.')
+    if (output.exists()or output.is_symlink()) and not _reusable_empty_dir(output):
+        raise ValueError('Output already exists and is not empty. Choose a new or empty directory; use install to add a pack.')
     if not Path(iso).is_file():raise ValueError('ISO file does not exist: '+str(iso))
     output.parent.mkdir(parents=True,exist_ok=True)
     lock=output.with_name('.'+output.name+'.megamix-build.lock')
@@ -358,8 +363,9 @@ def build(iso, output, bundle, target='console', progress=print, fonts=None):
 
 def _build(iso, output, bundle, target='console', progress=print, fonts=None):
     iso, output = Path(iso).absolute(), Path(output).absolute()
-    if output.exists() or output.is_symlink():
-        raise ValueError('Output already exists. Choose a new directory; use install to add a pack.')
+    preexisting_empty = _reusable_empty_dir(output)
+    if (output.exists() or output.is_symlink()) and not preexisting_empty:
+        raise ValueError('Output already exists and is not empty. Choose a new or empty directory; use install to add a pack.')
     with zipfile.ZipFile(bundle) as archive:
         release = json.loads(archive.read('release.json'))
         if release.get('schema') != SCHEMA:
@@ -529,7 +535,11 @@ def _build(iso, output, bundle, target='console', progress=print, fonts=None):
         (stage/'build-journal.json').unlink()
         sync_directory(stage)
         # Do not replace a directory created by another process while we built.
-        if output.exists():raise ValueError('Output appeared during build; staged files retained')
+        if output.exists() or output.is_symlink():
+            if preexisting_empty and _reusable_empty_dir(output):
+                output.rmdir()
+            else:
+                raise ValueError('Output appeared during build; staged files retained')
         stage.rename(output)
         sync_directory(output.parent)
         progress('Verified '+manifest['kind']+' ready: '+str(output))

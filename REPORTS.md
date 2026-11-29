@@ -1,0 +1,100 @@
+# REPORTS.md
+
+## 2026-11-27: GitHub Issues (#1〜#7) 原因調査および修正レポート
+
+### Issue #1: PS2 can't Loading（MMCE Game ID 切替失敗 / `launcher.cfg` 設定反映・復元問題）
+- **原因**:
+  1. `tools/offdisc/launcher/portable_boot.c` と `tools/offdisc/launcher/main.c` で、`PORTABLE_LAUNCHER` でも既定の Game ID が `"PIZD-00000"` に強制されており、8BitMods MemCardPro / MemCardPro 2 環境（Game ID 無効時や同一スロット利用時）で `gamecard()` の `GET_GAMEID` 読み戻し検証が失敗し `"Memory-card Game ID switch did not complete"` / `"storage handoff failed"` で停止していた。
+  2. `tools/offdisc/launcher/profile_manager.h` で Game ID 編集 UI が `MMCE_BENCH` 限定になっており、`PORTABLE_LAUNCHER` の UI から `"No Game ID"` を選べなかった。
+  3. `tools/offdisc/launcher/main.c` の `cfg_load()` が UTF-8 BOM や `profilegameid - ` の前後空白を許容せず、手動編集した `launcher.cfg` がエラー扱いになり初期値へ戻ることがあった。
+- **修正内容**:
+  - `tools/offdisc/launcher/portable_boot.c`, `portable_boot.h`: `gameid` の初期値を `""`（未変更）に変更。`gamecard()` でエラーステータス (`s & 0xff00`) の即時検出、読み戻し文字列の末尾空白トリム、詳細診断情報 (`status`, `r`, `id`) の出力を追加。
+  - `tools/offdisc/launcher/main.c`: `PORTABLE_LAUNCHER` の `selected_game_id` 初期値を `""` に変更。`cfg_load()` で UTF-8 BOM の除去と `profilegameid` の前後空白トリムを追加。`bench_boot_prepare(1)` 呼び出し直前に `portable_game_id(selected_game_id)` を同期。
+  - `tools/offdisc/launcher/profile_manager.h`: `PORTABLE_LAUNCHER` でも `dl_mmce_active` 時に Game ID 編集 UI を有効化。
+
+### Issue #2: Some song title cards appear completely black（曲名タイトルカードが真っ黒になる）
+- **原因**:
+  - `tools/release/text_native.py` の `title_card()` が旧世代の 20 バイト `.if` ヘッダ（`struct.pack('<HH', 20, 1)`、`data_off = 20`）を出力していた一方、ランタイムの `tools/offdisc/asset_memory.c` (`asset_unpack()`) は EMPRESS 形式の 24 バイトヘッダ（`<HHI`、`data_off = 24`）を前提に `input + 8` からサイズテーブルを読んでいた。
+  - これによりサイズテーブルが 4 バイトずれ、全 450 件の生成カード（3rd〜8th、`SNOW` 9th、USA）で境界外メモリを読み出し真っ黒になっていた（20,NOVEMBER や Clione は後発作品のネイティブ 24 バイトカードへ置換されていたため正常表示）。
+- **修正内容**:
+  - `tools/offdisc/asset_memory.c`: `asset_unpack()` でヘッダ先頭の `data_off` を参照し、20 バイト／24 バイトの両形式を正しく解釈するよう修正（既存生成済みパックもランタイム更新だけで救済可能）。
+  - `tools/release/text_native.py`: `title_card()` を正規の EMPRESS 24 バイトヘッダ `struct.pack('<HHI', 24, 1, 0)` に修正。
+  - `tools/release/text_cards.json`、`release-inputs/recipes/*.json`（全 450 カード）、`release-inputs/release.json` のサイズ・SHA-256・`content_id` を再計算・更新。
+  - `tools/release/test_text.py`: 24 バイトヘッダ出力の回帰テストを追加。
+
+### Issue #3: METALLIC MIND freezes the game when starting the song（および BGA レイヤー欠落）
+- **原因**:
+  1. `tools/offdisc/launcher/main.c` の `asset_measure()` が 1 曲内の複数 `D` スロットコンテナの raw サイズを**合計ではなく最大値**で計算していた（`METALLIC MIND` は `D 0` 6,065 KB + `D 1` 2,698 KB = 8,763 KB だが、6,065 KB と誤判定され 7 MB 閾値 `0x700000` を下回り、オーディオワークスペース削減が発動せず）。
+  2. `tools/offdisc/asset_memory.c` の `asset_queue()` も単体コンテナ `<= 0x700000` で即時リターンするため、合計 7 MB 超のマルチ `D` 曲（`METALLIC MIND`・`CROSSROAD`・`REMINISCENCE` 等 10 曲）がシートトリム・`ASSET_SPLIT_TEXTURE`・`asset_frames_prepare()` を全てバイパスしていた。その結果、EE ヒープ枯渇時に MPEG2 フレーム確保が `NULL` を返し `0x20000000` へ DMA 書き込みしてフリーズ、または `asset_unpack()` 失敗で BGA レイヤー非表示が発生していた。
+  3. 付記: 6th style `YESTERDAY` (`a/62/3f`) は ISO から再構築・検証した結果、コンテナ・レコード・アニメーションともに正常であることを確認。
+- **修正内容**:
+  - `tools/offdisc/launcher/main.c`: `asset_measure()` で `D` コンテナ群の raw サイズを合計（オーバーフロー飽和付き）するよう修正（`add_song()` と `native_asset_plans()` の双方に反映）。
+  - `tools/offdisc/asset_memory.c`: `asset_queue()` の条件を `if (total <= 0x700000 && !asset_workspace_trimmed) return 0;` に変更し、ワークスペース削減対象のマルチ `D` 曲が確実に `asset_queue()` と `asset_frames_prepare()` を通るよう修正。
+
+### Issue #4: BAD BOY BASS!! (dj Remo-con MIX) が BMUS フォルダに出る / CROSSROAD が常に Left Story になる
+- **原因**:
+  1. `BAD BOY BASS!!`: `usa:30` (`rank: 1250`, `beatmania_usa`) が `ninth:27` (`rank: 900`, `9th_style`) にランクで勝ってしまい、`display_preferences` 未設定のため `9th_style` から `beatmania_usa` へ移っていた。
+  2. `CROSSROAD`: `pb:9` (`rank: 1600`, Left Story のみ) が `gold:8` (`rank: 1400`, Left Story) とそのバリアント `gold:96` (`variant gold/gold_8 cw 20`, Right Story) を上書きして除外していた。
+- **修正内容**:
+  - `tools/offdisc/chart_catalog.json` および `tools/release/published_catalog.json` の `display_preferences` に `ninth:27` (SPN/SPH/SPA/DPN/DPH) と `gold:8` (SPN/SPH/SPA/SPB/DPN/DPH/DPA) を追加。
+  - `catalog/charts.txt` ブロブおよび `release-inputs/recipes/id-console.json` / `id-host.json` の `selection`・`content_id` を再生成。
+  - `tools/release/test_reviewed_catalog.py` に回帰テストを追加。
+
+### Issue #5: Adjustment Timing Song (`Our Song`) が正常に再生されない
+- **調査結果**:
+  - `F:\Games\ISO\PS2\BEATMANIAIIDX16\EMP.ISO` の `SLPM_552.21` レコード #28 および `songs/empress/id_28/song.txt` の全 12 エクステント（譜面 8・WVB・BGM・ムービー・タイトルカード）をバイト単位・SHA-256 で照合し、すべて完全一致・破損なしを確認。
+  - ランタイムで `sid == 28 (0x1c)` を特別扱いする `songdb.S` の `rec_hook` も `play_preview_record == 0` 時はネイティブ計算へ素通りする。
+  - 静的データ・コード上の破損は見つからなかったため、具体的な症状（無音・音ズレ・フリーズ等）と使用環境（実機 / PCSX2、USB / MMCE / HostFS 等）の追加情報が必要。
+
+### Issue #6: 機能要望（DistorteD / GOLD / DJ TROOPERS の 5KEYS 専用曲追加、および DJT / 8th フレームパックの 2P 対応）
+- **調査結果**:
+  - ローカル ISO（13/14/15）を解析し、各ディスク末尾に計 21 曲の 5KEYS 専用エントリ（DistorteD: 6 曲 `sid 97–102`、GOLD: 9 曲 `sid 97–105`、DJ TROOPERS: 6 曲 `sid 97–102`）が存在することを確認。DistorteD/GOLD の生レコードは難易度枠にダミー値 `1` が入っているため、レビュー済み難易度・タイトル画像・カタログ登録の新規設計が必要。
+  - DJT / 8th フレームパックの 2P 対応には、リポジトリ外の `.if` コンテナ（`#70`）新規生成に加え、`songdb.c` / `songdb.S` / `eighth_hud.c` / `eighth_hud_assets.h` の 2P 座標・サイド分岐実装が必要。
+
+### Issue #7: Output already exists issue
+- **原因**:
+  - `tools/release/megamix.py` の `build()` / `_build()` が `output.exists()` を無条件に拒否していたため、ユーザーがエクスプローラー等で事前に空フォルダを作成して指定した場合でも `"Output already exists"` で失敗していた。
+- **修正内容**:
+  - `tools/release/megamix.py`: 指定先が既存の**空ディレクトリ**（シンボリックリンク・ドライブルートを除く）であればそのままビルド可能とし、完了時に安全に置き換えるよう修正。空でない既存ディレクトリの場合は「空でないため新規または空のディレクトリを指定すること」と明確に案内するようエラーメッセージを改善。
+  - `tools/release/test_release.py`: 空ディレクトリへのビルド成功・非空ディレクトリ拒否の回帰テストを追加。
+
+---
+
+## 2026-11-27: ソースからのフルビルド結果（`dist/megamix.zip`）
+- **ビルド環境**: WSL (`OracleLinux_9_1`) + `podman` (`ps2dev/ps2dev@sha256:5476fdfbf34d35eb644fde0a6f6533fb554a4a8171ce53dad7cd1df6077dfb05` / `python:3.13-slim`)、LLVM 23.1.3、Zig 0.17.0。
+- **ランチャーテンプレート更新 (`ci/launcher-resources.json`)**:
+  - `console`: template `3,492,956 B` / packed output `352,628 B`（`EMP.ISO` による補完・LZMA 圧縮検証 PASS）
+  - `host`: template `2,493,404 B` / output `2,493,404 B`
+- **ランタイム & キャッシュエンジン**:
+  - 全 6 ターゲット（`console-{quiet,prep,debug}`, `host-{quiet,prep,debug}`）およびオフライン WASM キャッシュエンジンのビルド PASS。
+- **生成物**:
+  - `dist/megamix.zip`: `16,078,722 B` (`sha256: fa93dd6c6deb8337e7df8fde159e7db8b2603a0e536505341045c257de116885`, `id-console.json` / `id-host.json` の `package.asset_map` 327 件同期後)
+  - `dist/build-receipt.json`
+- **実機 ISO フルビルド検証（PCSX2 HostFS: `F:\Games\ISO\PS2\MEGAMIX`）**:
+  - 手元 13 ディスク（EMPRESS ベース + 3rd〜9th, 11 RED, 13 DistorteD, 14 GOLD, 15 DJ TROOPERS, 16 PREMIUM BEST の 12 追加パック）をすべてビルド・インストールし、`megamix.py verify` で完全検証 PASS。
+  - 追加パックは `F:\Games\ISO\PS2\MEGAMIX-packs\` に保持。
+
+---
+
+## 2026-11-29: 2P BATTLE 難易度別プレイ機能の実装
+- **概要**:
+  - 既存の EMPRESS / MEGAMIX の 2P BATTLE モードはグローバル難易度 1 つのみで P1 の SP 譜面を P2 へミラーする仕様だったため、P1・P2 で異なる難易度を選択・同時プレイできる機能を追加。
+  - **対象外ルール**: P1 難易度と P2 難易度で BGM ストリーム (`0x1e3f30`) または WVB キー音バンク (`0x1e4050`) が異なる楽曲（難易度別で曲・音源が変わる曲）は自動的に対象外とし、従来の同一難易度 BATTLE へ安全にフォールバックする。
+- **実装内容**:
+  - `tools/offdisc/battle_diff.c`:
+    - `bd_enabled` (`0=OFF, 1=ON`, MOD MENU で切替)、`bd_p2_diff`（EMPRESS 実難易度インデックス `0=NORMAL, 1=HYPER, 2=ANOTHER, 4=BLACK`）、`bd_live` 状態を管理。
+    - `bd_select_btn()` (`0x18c994`, `0x18d1bc`, `0x18e28c`, `0x18ea80`, `0x18ef28` の `jal 0x130350` フック): ON かつ 2P BATTLE 時、1P SELECT (`0x13ad60(0)`) と 2P SELECT (`0x13ad60(1)`) を分離。2P SELECT 押下時はネイティブの 1P 難易度を変更せず `bd_p2_diff` を曲の存在 SP 譜面（フォルダ画面では N/H/A/B）で循環し、ネイティブ難易度切替 SE (`0x140260(0x1000b)`) を再生。
+    - `bd_decide_draw_call()` (`0x1942b0` フック): ネイティブの難易度六角形グロー枠 (`0x25d860`) および `DECIDE?` スプライト (`0x25d870`) を、1P 描画直後に 2P の選択スロット位置 (`0x25d880`, `[0, 75, 150, 150]`) へ同一フォント・同一サイズで描画。
+    - `bd_eligible()`: P1/P2 双方の通常 SP 譜面 (`0x1e4170(song, 0, diff)`) の存在・相違を確認し、BGM (`0x1e3f30`) と WVB (`0x1e4050`) が完全一致する場合のみ有効化。
+    - `bd_chart_parse()` (`0x13cdf0` フック): P2 側 SP 譜面を `vd_pread()` で同期読み込み、Blowfish 復号 (`0x13d050`/`0x227210`/`0x226ea0`)・LZSS 展開 (`0x13cf50`) の上、`bd_merge_charts()` で P1 譜面とタイムスタンプ順にマージ（P2 側 `0x0→0x1`, `0x2→0x3`, `0xc^=0x10`、共有イベントは P1 優先、終端 `0x6` は `max(end1, end2)`）。
+    - `bd_mode_flags_call()` (`0x1ead00` フック): `bd_live` 時に BATTLE ミラービット (`gp[-0x77a4]` bit `0x10`) をクリアし、ノーツ生成 (`0x1e75e0`) とキー音切替 (`0x1ea210`) の双方で P1/P2 独立処理を有効化。
+    - `bd_notes_linked()` (`0x1e69dc` フック) & `bd_pacemaker_call()` (`0x1e5040` フック): P2 残りノーツ数 (`gp[-0x778c]`) およびペースメーカー／スコアグラフ総ノーツ数 (`obj+0xe6` / `obj+0x196`) を各サイド独立に設定。
+  - `tools/offdisc/lane_options.c`: `lq_note_link()` で `bd_live` 時に S-RANDOM の P1/P2 リンクを解除。
+  - `tools/offdisc/mod_menu.c`: `GAME OPTIONS` に `SPLIT BATTLE DIFF: ON/OFF` 行を追加。選曲画面の難易度六角形枠の下側 (`y=334`, BPM 表示と重ならない位置) に `1P` / `2P` バッジおよび音源不一致・譜面不在の対象外曲向け `2P:SAME` を描画。
+  - `tools/offdisc/songdb.S`, `songdb.c`, `build_vdisc.py`, `reference-words.json`: 全 10 フック定義・参照ワードを登録。
+- **検証・ビルド結果**:
+  - `bd_merge_charts()` の C 単体テスト（`-UNDEBUG`、マージ順・イベント変換・バッファ溢れ・終端欠落拒否）PASS。
+  - 全 6 R5900 ランタイム (`console/host` × `quiet/prep/debug`) ビルド PASS、`dist/megamix.zip` (`16,094,426 B`, `sha256: 7de526b2a26ff690b41dcc92ef91fb5add0571c661a9886ed14b3adddd027fbc`) 再生成（右上の冗長な `DIFF:` 表示を削除済み）。
+  - `F:\Games\ISO\PS2\MEGAMIX` の HostFS ランタイムも最新版へ更新。
+  - 追加 ISO 組み込み: `10th style` (`1,421` files) および `12 HAPPY SKY` (`1,523` files) の追加パックを `F:\Games\ISO\PS2\MEGAMIX-packs\{10th,12th}` へビルドし、`F:\Games\ISO\PS2\MEGAMIX` へインストール。全 15 ディスク構成で `megamix.py verify` (`Installation verified`) PASS。
+

@@ -46,7 +46,11 @@ static void lq_generate(u32 mode,u32 pattern,u8 out[8]){
 /* Retail linked S-RANDOM assumes its H-RAN flag is global. When battle
  * players choose H-RAN vs ordinary S-RANDOM, do not reuse the peer's note.
  * Only this note-construction call is changed; native battle/sync stays intact. */
-unsigned long long lq_note_link(FS_ARGS){if(lq.live&&lq.mode[0]!=lq.mode[1]&&(lq.mode[0]==LQ_HRAN||lq.mode[1]==LQ_HRAN))return 0;return lq_linked();}
+unsigned long long lq_note_link(FS_ARGS){
+#ifndef LANE_OPTIONS_TEST
+ if(bd_live)return 0;
+#endif
+ if(lq.live&&lq.mode[0]!=lq.mode[1]&&(lq.mode[0]==LQ_HRAN||lq.mode[1]==LQ_HRAN))return 0;return lq_linked();}
 unsigned long long lq_hran_call(FS_ARGS){u32 s=(u32)a;return lq.live&&s<2&&lq.mode[s]<9?lq.mode[s]==LQ_HRAN:lq_hran_body(FS_PASS);}
 unsigned long long lq_allscr_call(FS_ARGS){u32 s=(u32)a;return lq.live&&s<2&&lq.mode[s]<9?lq.mode[s]==LQ_ALLSCR&&!lq_native(s)[5]&&(lq_native(s)[1]==3||lq_native(s)[1]==4):lq_allscr_body(FS_PASS);}
 static u32 lq_same(u32 s,u32 p,u32 m){return lq.mode[p]==m&&(m==LQ_RRAN||(m==LQ_EXACT?(lq.pattern[p]&8191)==(lq.pattern[s]&8191):(lq.pattern[p]>>13)==(lq.pattern[s]>>13)));}

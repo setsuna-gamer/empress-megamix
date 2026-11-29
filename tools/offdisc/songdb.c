@@ -824,6 +824,7 @@ static u32 fh_wait_field(void);
 #include "lift.c"
 #endif
 static void qr_select_clear(void);
+#include "battle_diff.c"
 #include "mod_menu.c"
 #include "quick_retry.c"
 #include "ranking.c"

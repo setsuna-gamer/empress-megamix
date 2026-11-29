@@ -52,7 +52,11 @@
 #include "menu_settings.h"
 #include "profile_location.h"
 static ml_target selected_profile={ML_SCHEMA,0,0,ML_OPEN,{0},{0},{0}};
+#ifdef PORTABLE_LAUNCHER
+static char selected_game_id[11]="";
+#else
 static char selected_game_id[11]="PIZD-00000";
+#endif
 static int profile_prompt;
 #include "customize_settings.h"
 static struct cs_preferences shared_customize=CS_INITIALIZER;
@@ -697,8 +701,9 @@ static void cfg_load(void)
 #endif
         p=b;
     }
-    if(b && mm_parse(&shared_options,b,strlen(b))){save_config_error=1;cfg_error_status="Invalid shared settings in launcher.cfg";}
-    if(b&&cs_parse(&shared_customize,b,strlen(b))){save_config_error=1;cfg_error_status="Invalid play-scene settings in launcher.cfg";}
+    if(p && (unsigned char)p[0]==0xef && (unsigned char)p[1]==0xbb && (unsigned char)p[2]==0xbf)p+=3;
+    if(p && mm_parse(&shared_options,p,strlen(p))){save_config_error=1;cfg_error_status="Invalid shared settings in launcher.cfg";}
+    if(p&&cs_parse(&shared_customize,p,strlen(p))){save_config_error=1;cfg_error_status="Invalid play-scene settings in launcher.cfg";}
     cs_players(&shared_customize);
     mm_players(&shared_options);
     int i;
@@ -718,10 +723,11 @@ static void cfg_load(void)
             else strcpy(selected_profile.directory,l+11);
         }
         if(!strncmp(l,"profilegameid ",14)){
-            const char *id=l+14;unsigned len=strlen(id);
-            if(!strcmp(id,"-"))selected_game_id[0]=0;
-            else if(len!=10 || !ml_game_id(id))save_config_error=1;
-            else strcpy(selected_game_id,id);
+            const char *id=l+14;while(*id==' '||*id=='\t')id++;
+            unsigned len=strlen(id);while(len&&(id[len-1]==' '||id[len-1]=='\t'))len--;
+            if(len==1 && id[0]=='-')selected_game_id[0]=0;
+            else if(len!=10){save_config_error=1;}
+            else {char tmp[11];memcpy(tmp,id,10);tmp[10]=0;if(!ml_game_id(tmp))save_config_error=1;else strcpy(selected_game_id,tmp);}
         }
         if (!strncmp(l, "video ", 6)) {int v=atoi(l+6);video=v>=0 && v<3?v:0;}
         if (!strncmp(l, "lanebright ", 11)) lane_b = atoi(l + 11);
@@ -1444,7 +1450,7 @@ static void resolve_variants(void)
 static void asset_measure(const char *path,u32 *raw,u32 *packed)
 {
     lm_entry *meta=lm_find(path,0);
-    if(meta && meta->measured){if(meta->raw>*raw)*raw=meta->raw;if(meta->packed>*packed)*packed=meta->packed;lm_measure_hits++;return;}
+    if(meta && meta->measured){*raw=meta->raw>0x2000000u-*raw?0x2000000u:*raw+meta->raw;if(meta->packed>*packed)*packed=meta->packed;lm_measure_hits++;return;}
     u32 local_raw=0,local_packed=0;
     char host[224];FILE *f;u8 head[8];u32 pairs[66],i,n,total;
     snprintf(host,sizeof host,"%s%s",DEV,path);
@@ -1458,7 +1464,7 @@ static void asset_measure(const char *path,u32 *raw,u32 *packed)
         total+=pairs[i*2];
     }
     local_raw=total;
-    if(total>*raw)*raw=total;
+    *raw=total>0x2000000u-*raw?0x2000000u:*raw+total;
     /* Large normal imports use the bounded queue reader. Their packed size
      * is no longer a whole-file workspace requirement. Small containers
      * keep the original CD-buffer path and still contribute to its budget. */
@@ -2978,6 +2984,9 @@ int main(int argc,char **argv)
 #endif
 #ifdef USB_HID
     mui_trace_phase("reset/restore MMCE IOP: enter",0);
+#endif
+#ifdef PORTABLE_LAUNCHER
+    if(portable_game_id(selected_game_id))for(;;)message("Invalid profile Game ID",BENCH_LABEL " handoff failed");
 #endif
     if(bench_boot_prepare(1))for(;;)message(bench_boot_status(),BENCH_LABEL " handoff failed");
 #ifdef USB_NATIVE_PRELOAD

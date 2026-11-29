@@ -288,6 +288,17 @@ for va,w0,w1,sym in ((0x1ea870,0x27bdffa0,0xffbf0050,'lq_setup_hook'),(0x205c10,
     HOOKS[va]=(w0,'j',sym);HOOKS[va+4]=(w1,None,None)
 HOOKS[0x1e7c28]=(JAL(0x16a3c0),'jal','player_note_timing_hook')
 HOOKS[0x1e7998]=(JAL(0x205d40),'jal','lq_note_link_hook')
+# 2P BATTLE split-difficulty hooks: split 1P/2P SELECT on Music Select, merge
+# P2's SP chart when audio matches, disable P1->P2 mirror bit, and keep
+# per-side note counts/pacemaker independent.
+for va in (0x18c994, 0x18d1bc, 0x18e28c, 0x18ea80, 0x18ef28):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(0x130350),'jal','bd_select_btn_hook')
+HOOKS[0x13cdf0]=(JAL(0x13cb50),'jal','bd_chart_parse_hook')
+HOOKS[0x1e69dc]=(JAL(0x205d40),'jal','bd_notes_linked_hook')
+for va,w0,w1,sym in ((0x1942b0,0x27bdff80,0x3c020026,'bd_decide_draw_hook'),(0x1ead00,0x27bdfff0,0xffbf0000,'bd_mode_flags_hook'),(0x1e5040,0x27bdffc0,0xffbf0030,'bd_pacemaker_hook')):
+    assert va not in HOOKS and va+4 not in HOOKS
+    HOOKS[va]=(w0,'j',sym);HOOKS[va+4]=(w1,None,None)
 # Wrap the two FREE single-chart update callers, leaving optional profiler/
 # diagnostic entry hooks composable. Native held exit and I/O-draining phase6
 # are untouched. RESULT's confirmed panel choice is a separate boundary.

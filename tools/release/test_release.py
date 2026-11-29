@@ -195,6 +195,16 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):M.install(pack,base,progress=lambda _:None)
         self.assertFalse((base/'.megamix/install-journal.json').exists())
 
+    def test_build_into_existing_empty_dir_and_reject_nonempty(self):
+        bundle=self.bundle(('id',))
+        empty=self.root/'precreated-empty';empty.mkdir()
+        M.build(self.root/'id.iso',empty,bundle,progress=lambda _:None)
+        self.assertEqual(M.verify(empty),[])
+        nonempty=self.root/'precreated-nonempty';nonempty.mkdir();(nonempty/'keep.txt').write_bytes(b'x')
+        with self.assertRaisesRegex(ValueError,'Output already exists and is not empty'):
+            M.build(self.root/'id.iso',nonempty,bundle,progress=lambda _:None)
+        self.assertEqual((nonempty/'keep.txt').read_bytes(),b'x')
+
     @unittest.skipUnless(shutil.which('xdelta3'), 'Optional native xdelta interoperability oracle')
     def test_decoder_rejects_truncated_corrupt_and_oversized(self):
         src=self.root/'s';target=self.root/'t';patchfile=self.root/'p';src.write_bytes(self.original);target.write_bytes(self.original+b'hello'*500)

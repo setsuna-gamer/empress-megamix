@@ -42,6 +42,14 @@ class ReviewedCatalog(unittest.TestCase):
  def test_old_snow_uses_cs9_when_present(self):
   v=self.visible('ninth','usa','djt')
   for ch in ('SPA','SPH','DPA'):self.assertIn('ninth:30:'+ch,v);self.assertNotIn('usa:58:'+ch,v);self.assertIn('djt:63:'+ch,v)
+ def test_bad_boy_bass_prefers_ninth_over_usa(self):
+  v=self.visible('ninth','usa')
+  for ch in ('SPN','SPH','SPA','DPN','DPH'):self.assertIn('ninth:27:'+ch,v);self.assertNotIn('usa:30:'+ch,v)
+  self.assertIn('usa:30:SPN',self.visible('usa'))
+ def test_crossroad_prefers_gold_for_right_story_branching(self):
+  v=self.visible('gold','pb')
+  for ch in ('SPN','SPH','SPA','SPB','DPN','DPH','DPA'):self.assertIn('gold:8:'+ch,v);self.assertNotIn('pb:9:'+ch,v)
+  self.assertIn('pb:9:SPN',self.visible('pb'))
  def test_emitted_preferences_fit_existing_byte_without_changing_score_id(self):
   data=self.data;rows=[l.split()for l in C.emit(data).splitlines()if l.startswith('C tenth 59 ')];self.assertTrue(all(int(r[4])<=255 for r in rows));self.assertTrue(any(int(r[4])>1 for r in rows))
   for r in rows:

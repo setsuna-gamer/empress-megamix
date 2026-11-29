@@ -51,6 +51,9 @@ class TextTests(unittest.TestCase):
    with self.assertRaises(ValueError):output_name(n)
  def test_native_static_card_schema(self):
   m=card_metadata();self.assertEqual(len(m),320);self.assertEqual(struct.unpack_from('<4H2I',m),(0,1,1,1,208,304));self.assertEqual(struct.unpack_from('<HHHHHHIhhIIII',m,224),(65535,65535,0,65535,65535,0,0,320,240,0,0,0,0))
+  card=title_card(self.a,{'genre':'TEST','title':'TEST','artist':'TEST'})
+  self.assertEqual(struct.unpack_from('<HHI',card,0),(24,1,0))
+  c=Container(card);self.assertEqual(len(c.chunks),2);self.assertEqual(len(c.meta),320)
  def test_launcher_atlas(self):
   from text_launcher import launcher_font
   f=launcher_font(self.a);self.assertEqual((f['width'],f['height']),(512,64));self.assertEqual(len(f['glyphs']),95)

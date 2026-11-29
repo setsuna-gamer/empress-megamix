@@ -28,7 +28,7 @@ extern module usb_modules[],mmce_modules[];
 extern unsigned usb_module_count,mmce_module_count,usb_ioprp_bytes;
 extern unsigned char usb_ioprp[];
 static char status[256];static void (*reporter)(const char *);
-static char gameid[11]="PIZD-00000";
+static char gameid[11]="";
 const char *portable_boot_status(void){return status;}
 void portable_boot_set_reporter(void (*fn)(const char *)){reporter=fn;}
 void portable_boot_note(const char *fmt,...){(void)fmt;} /* external opt-in logs stay in launcher */
@@ -49,13 +49,18 @@ static int gamecard(void){
  const char *dev=!strncmp(dl_game,"mmce1:",6)||!strncmp(dl_config,"mmce1:",6)?"mmce1:":"mmce0:";
  int ping=fileXioDevctl(dev,1,0,0,0,0);if(ping<0){stage("MMCE adapter is not responding");return -1;}
  if(fileXioDevctl(dev,8,gameid,11,0,0)<0){stage("Could not select MEGAMIX memory card");return -1;}
- unsigned stable=0;char seen[256];
+ unsigned stable=0;char seen[256];int s=-1,r=-1;
+ memset(seen,0,sizeof seen);
  for(unsigned i=0;i<150;i++){
-  DelayThread(100000);int s=fileXioDevctl(dev,2,0,0,0,0);memset(seen,0,sizeof seen);
-  int r=s>=0&&!(s&0xff01)?fileXioDevctl(dev,7,0,0,seen,sizeof seen):-1;seen[255]=0;
+  DelayThread(100000);s=fileXioDevctl(dev,2,0,0,0,0);
+  if(s>=0&&(s&0xff00)){snprintf(status,sizeof status,"Memory-card Game ID switch error (%04x)",s);if(reporter)reporter(status);return -1;}
+  memset(seen,0,sizeof seen);
+  r=s>=0&&!(s&1)?fileXioDevctl(dev,7,0,0,seen,sizeof seen):-1;seen[255]=0;
+  size_t len=strlen(seen);while(len&&(seen[len-1]==' '||seen[len-1]=='\r'||seen[len-1]=='\n'))seen[--len]=0;
   if(r>=0&&!strcmp(seen,gameid)){if(++stable==2)return 0;}else stable=0;
- }stage("Memory-card Game ID switch did not complete");return -1;
+ }snprintf(status,sizeof status,"Memory-card Game ID switch did not complete (status=%04x, r=%d, id=%.32s)",s,r,seen);if(reporter)reporter(status);return -1;
 }
+int portable_boot_select_game_card(void){return gamecard();}
 /* Existing retail heap RPC only. Necessary capacity check, not a reservation
  * or a promise about future fragmentation. All calls finish before Exec. */
 static SifRpcClientData_t capacity_client __attribute__((aligned(64)));
