@@ -13,9 +13,6 @@ Known bugs/limitations
 ----------------------
 
 - Some songs may freeze during loading due to memory limits.
-- Floating Hi-Speed and LIFT can misbehave together. Keep Lock Cover disabled
-  if you have trouble adjusting your GN.
-- LIFT shares its graphic with the lane cover.
 - Launcher settings may not persist correctly when the ELF is outside the
   MEGAMIX folder.
 - STATISTICS and RIVAL menus are probably broken, as no changes were made to them
@@ -144,6 +141,18 @@ command rather than copying pack files by hand.
 
 Copy the finished MEGAMIX folder to your USB drive or MMCE card and safely eject
 it. The ISOs and builder files stay on your PC.
+
+ReMOD (optional)
+----------------
+
+ReMOD by R.G.Matsu is not included. Get PS2 IIDX ReMOD Patcher 0.5 and point the
+command at its folder (or its SLPM-55221 .pnach file). Keep the EMPRESS ISO
+original: do not patch the ISO itself.
+
+    python3 megamix.py remod "path/to/PS2 IIDX ReMOD Patcher" "path/to/MEGAMIX"
+    python3 megamix.py remod --remove "path/to/MEGAMIX"
+
+Repeat the command after rebuilding a base. No launcher cache needs rebuilding.
 
 Emulator / HostFs build
 -----------------------
@@ -284,13 +293,13 @@ Lane options
 ------------
 
 - NORMAL, MIRROR, RANDOM, S-RANDOM, H-RAN and ALL-SCR.
-- R-RANDOM and Random Trainer.
+- Random Trainer.
 - RANDOM+, S-RAN+ and MIRROR+: select a compatible base arrangement first.
 - Trainer pattern: set an exact seven-key sequence, or choose destination
   colours and randomize within the white/blue groups.
 - Field: select the left or right trainer pattern in DP.
 
-R-RANDOM and Trainer are for seven-key play. Trainer allows normal score/lamp
+Trainer is for seven-key play. Trainer allows normal score/lamp
 saving in this build.
 
 Player options
@@ -298,15 +307,6 @@ Player options
 
 - Gauge Auto Shift: keeps you playing on an easier gauge if HARD runs out.
   Press SELECT on RESULT to switch the displayed gauge result.
-- Floating Hi-Speed: enables FHS, with a separate Lock cover / START reset
-  option. Controls are listed under Play.
-- LIFT: enables the lower cover and raised hit position.
-
-Adjustment timing
------------------
-
-Change the timing offset here instead of returning to the main Options screen.
-The offset is per player in battle; DP uses one value for both fields.
 
 Game options
 ------------
@@ -334,7 +334,7 @@ For a player already assigned to USB:
 Customize play scene
 --------------------
 
-Opens the live skin editor. FAST/SLOW and BPM notice settings are here too.
+Opens the live skin editor. The BPM notice setting is here too.
 
 Skin customization
 ------------------
@@ -348,10 +348,7 @@ Available options:
 - Keybeam height.
 - Note height.
 - Judgement height.
-- FAST/SLOW: OFF, TYPE A / B / C.
-- F/S counters: show or hide them beside the judge counters.
 - BPM notice: OFF, TYPE A / B / C / D.
-- Ghost: OFF, TYPE A / B / C.
 - Frame: vanilla EMPRESS frames.
 - Notes: EMPRESS note artwork.
 - Explosion art: vanilla EMPRESS effects, including RANDOM.
@@ -371,24 +368,39 @@ reload it. Original DP uses a central overlay in place of the BGA panel.
 Play
 ----
 
-Floating Hi-Speed (FHS)
------------------------
+ReMOD
+-----
 
-Enable FHS in Player options, then hold START and briefly press and release
-SELECT to switch between regular and floating hi-speed.
+With ReMOD installed you get EX-HARD and ASSIST EASY gauges, LIFT, R-RANDOM,
+DJ LEVEL VIEW and the DETAIL OPTION page (SELECT on the option screen):
+FAST/SLOW, ghost score position, CLASSIC/FLOATING hi-speed, display area
+lock/info and timing adjustment. Use its own controls.
 
-With Lock cover / START reset on, the cover locks when READY begins.
-Double-tapping START during play resets the GN to your target at the current
-BPM, instead of toggling SUDDEN+. Before READY, the native cover controls apply.
-The normal START + SELECT hold-to-exit still works.
+These replace the former MOD MENU items (Floating Hi-Speed, Lock cover, LIFT,
+R-RANDOM, Adjustment timing, FAST/SLOW, F/S counters, Ghost). Without ReMOD they
+are unavailable. Differences from ReMOD on a normal EMPRESS disc:
 
-LIFT
-----
+- The EX-HARD CLEAR folder is not added; lamps and records work normally.
+- Timing is one value for both players.
+- Gauge Auto Shift is inactive on EX-HARD, ASSIST EASY and HAZARD.
 
-Hold START and turn the turntable to adjust the cover. With SUDDEN+ visible,
-you adjust SUDDEN+. Double-tap START to hide it, adjust LIFT, then double-tap
-again to bring SUDDEN+ back. With the FHS cover lock enabled, set both before
-READY.
+Song list
+---------
+
+In one-row-per-song folders, a song without a chart in the selected difficulty is
+shown with its closest lower chart, or the closest higher one.
+
+2 PLAYERS BATTLE difficulty
+---------------------------
+
+Each player's SELECT changes their own difficulty on Music Select. The 1P and 2P
+tags are at the upper left and upper right of the chosen diamond; 1P:A / 2P:B means
+ANOTHER / BLACK, which share one diamond.
+
+Difficulties with a different BGM or keysound bank, or that are missing or not
+selectable, can't be mixed. When nothing else can be mixed with 1P's difficulty,
+the cursors are linked: either player's SELECT moves both. RANDOM SELECT in
+STANDARD uses 1P's difficulty for both.
 
 Retry and RANDOM retention
 --------------------------
@@ -419,7 +431,7 @@ even if you selected save-after-play in the launcher.
 
 The new format keeps two generations so an interrupted save can fall back to
 the previous one. It still needs a working card: don't power off or remove it
-during saving. FAST/SLOW counters are display-only and aren't saved.
+during saving.
 
 Launcher and MOD MENU settings are separate from score saves. On an MMCE device
 with Game ID support, MEGAMIX uses PIZD-00000 by default. If you want to import a
@@ -432,6 +444,7 @@ Thanks to the people behind these projects:
 
 - 480p patch by bluric (https://github.com/blurtic2/iidx-ps2-480p) - what kicked off this whole thing
 - EMPRESS CS FAST/SLOW patch by 95jack (https://www.youtube.com/watch?v=anNfo8uBubE)
+- PS2 IIDX ReMOD by R.G.Matsu (not included)
 - PS2SDK / ps2dev (https://github.com/ps2dev/ps2sdk) - SDK and drivers.
 - gsKit (https://github.com/ps2dev/gsKit) - launcher graphics.
 - MMCEMAN (https://github.com/ps2-mmce/mmceman) - MMCE support.

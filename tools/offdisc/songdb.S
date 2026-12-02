@@ -1664,6 +1664,29 @@ ca_turn_hook:
         FS_TIMED fs_scratch_hook, $20, $16
 
 #ifdef PLAY_LIFT
+        # ReMOD DJ LEVEL VIEW draws a plate for native rows 0..98 only. Same test for
+        # the two list layouts with added songs (104..122, 128..254) let through.
+        # s1 = signed row id; probe / RANDOM / folder rows (123..126) and -1 have no plate.
+        .macro REMOD_ROW name, yes, no
+        .globl \name
+\name:
+        andi $3,$17,0xff
+        sltiu $1,$3,99
+        bne $1,$0,1f
+        addiu $3,$3,-104
+        sltiu $1,$3,19
+        bne $1,$0,1f
+        addiu $3,$3,-24
+        sltiu $1,$3,127
+        bne $1,$0,1f
+        nop
+        j \no
+        nop
+1:      j \yes
+        nop
+        .endm
+        REMOD_ROW remod_row_a_hook, 0xfe0c8, 0xfe16c
+        REMOD_ROW remod_row_b_hook, 0xfe1bc, 0xfe260
         ASSET_HOOK lift_hidden_hook,lift_hidden_call
         GSM_BODY lift_hidden_body,0x00041080,0x00441821,0x2059d8
 #endif

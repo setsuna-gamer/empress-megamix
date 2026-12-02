@@ -67,7 +67,7 @@ void gsm_init(s32 n0,s32 n1)
     if (!gauge_shift_enabled || gsm_mode()!=4) return;
     for (s=0;s<2;s++) {
         kind=gsm_native(s)[2]; notes=s ? n1:n0;
-        if (!gsm_player(s) || !(gsm_mask() & (1u<<s)) || kind<0 || kind>2 || !notes || gsm_opt(s)[8]==2) continue;
+        if (!gsm_player(s) || !(gsm_mask() & (1u<<s)) || kind<0 || kind>2 || !notes || gsm_opt(s)[8]>=2 || gsm_opt(s)[7]>=2) continue; /* HAZARD / ReMOD EX-HARD, A-EASY */
         gsm_copy(gsm_start[s],gsm_native(s));
         gsm_options[s][0]=gsm_opt(s)[7]; gsm_options[s][1]=gsm_opt(s)[8];
         for (k=0;k<3;k++) {

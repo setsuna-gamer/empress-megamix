@@ -45,7 +45,7 @@ static __attribute__((noinline,minsize)) void lb_error(const char *message){lb->
 static __attribute__((noinline,minsize)) void lb_back(void){
     if(lb){u32 blocked=lb->pending;LOOP_PAD();blocked|=lb->applied;if(blocked)return;}
     if(lb){void *p=lb->allocation;lb=0;free_(p);}
-    menu.page=MENU_ROOT;menu.row=4;menu.release=1;
+    menu.page=MENU_ROOT;menu.row=3;menu.release=1;
 }
 static __attribute__((noinline,minsize)) void lb_request(u32 operation){
     if(lb->pending)return;
@@ -334,6 +334,6 @@ static __attribute__((noinline,minsize)) void lb_draw(void){
 }
 #else
 static __attribute__((noinline,minsize)) void lb_open(u32 player){(void)player;menu.page=MENU_BIND;menu.row=0;menu.release=1;}
-static __attribute__((noinline,minsize)) void lb_update(void){if(menu_navigation(menu.owner)&(MENU_OK|MENU_BACK)){menu.page=MENU_ROOT;menu.row=4;menu.release=1;}}
+static __attribute__((noinline,minsize)) void lb_update(void){if(menu_navigation(menu.owner)&(MENU_OK|MENU_BACK)){menu.page=MENU_ROOT;menu.row=3;menu.release=1;}}
 static __attribute__((noinline,minsize)) void lb_draw(void){fs_text("USB INPUT SERVICE REQUIRED",4,110,185,100);fs_text("> BACK TO MOD MENU",1,120,245,100);}
 #endif

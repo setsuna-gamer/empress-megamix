@@ -28,11 +28,11 @@ static void lq_unrank(u32 rank,u8 out[7]){u8 pool[7]={0,1,2,3,4,5,6};u32 left=7;
 static u32 lq_rank(const u8 a[7]){u32 r=0;for(u32 i=0;i<7;i++){LOOP_PAD();u32 n=0;for(u32 j=i+1;j<7;j++){LOOP_PAD();n+=a[j]<a[i];}r+=n*lq_factorial[i];}return r;}
 static u32 lq_valid(const u8 a[7],u32 colour){u32 mask=0,blue=0;for(u32 i=0;i<7;i++){LOOP_PAD();if(colour){if(a[i]>1)return 0;blue+=a[i];}else{if(a[i]>6||(mask&(1u<<a[i])))return 0;mask|=1u<<a[i];}}return colour?blue==3:mask==127;}
 static u32 lq_profile(u32 owner,u32 field){return fs_dp()?2+field:owner;}
-static u32 lq_derive(const struct nm_state *n,u32 s,u32 special){if(n->random[s]>=3)return special==1?LQ_HRAN:special==2?LQ_ALLSCR:LQ_SRANDOM;return n->random[s]?LQ_RANDOM:n->mirror[s]?LQ_MIRROR:LQ_NORMAL;}
-static u32 lq_compatible(const struct nm_state *n,u32 s,u32 m){return m==LQ_NORMAL?!n->random[s]&&!n->mirror[s]:m==LQ_MIRROR?!n->random[s]&&n->mirror[s]:m==LQ_RANDOM?n->random[s]==1||n->random[s]==2:m>=3&&m<=5?n->random[s]>=3:m>=6&&m<=8?n->random[s]==1&&!n->mirror[s]:0;}
+static u32 lq_derive(const struct nm_state *n,u32 s,u32 special){if(n->random[s]==5)return LQ_RRAN;if(n->random[s]>=3)return special==1?LQ_HRAN:special==2?LQ_ALLSCR:LQ_SRANDOM;return n->random[s]?LQ_RANDOM:n->mirror[s]?LQ_MIRROR:LQ_NORMAL;}
+static u32 lq_compatible(const struct nm_state *n,u32 s,u32 m){return m==LQ_NORMAL?!n->random[s]&&!n->mirror[s]:m==LQ_MIRROR?!n->random[s]&&n->mirror[s]:m==LQ_RANDOM?n->random[s]==1||n->random[s]==2:m==LQ_RRAN?n->random[s]==5:m>=3&&m<=5?n->random[s]==3||n->random[s]==4:m>=6&&m<=8?n->random[s]==1&&!n->mirror[s]:0;}
 static u32 lq_selected(const struct mm_options *o,const struct nm_state *n,u32 s){u32 owner=fs_dp()?0:s,m=o->lane[owner];if(m>=9)return lq_derive(n,s,n->special);if(o->nativecmd<32 && n->special!=(o->nativecmd&3))return lq_derive(n,s,n->special);return lq_compatible(n,s,m)?m:lq_derive(n,s,0);}
 static void lq_import(struct mm_options *o,const struct nm_state *n){for(u32 s=0;s<(fs_dp()?1u:2u);s++){LOOP_PAD();o->lane[s]=lq_selected(o,n,s);}}
-static void lq_set_base(struct nm_state *n,u32 side,u32 mode){for(u32 s=0;s<2;s++){LOOP_PAD();if(!fs_dp()&&s!=side)continue;n->random[s]=mode>=6?1:mode>=3?3:mode==2?1:0;n->mirror[s]=mode==1;}}
+static void lq_set_base(struct nm_state *n,u32 side,u32 mode){for(u32 s=0;s<2;s++){LOOP_PAD();if(!fs_dp()&&s!=side)continue;n->random[s]=mode==LQ_RRAN?(remod_state[1]?5:1):mode>=6?1:mode>=3?3:mode==2?1:0;n->mirror[s]=mode==1;}}
 static void lq_restore(const struct mm_options *o){struct nm_state n;nm_capture(&n);for(u32 s=0;s<(fs_dp()?1u:2u);s++){LOOP_PAD();if(o->lane[s]<9)lq_set_base(&n,s,o->lane[s]);}nm_store(&n);}
 static void lq_pattern_get(u32 packed,u32 colour,u8 out[7]){if(colour){for(u32 i=0;i<7;i++){LOOP_PAD();out[i]=(packed>>(13+i))&1;}}else lq_unrank(packed&8191,out);}
 static u32 lq_pattern_put(u32 old,u32 colour,const u8 a[7]){if(!colour)return (old&~8191u)|lq_rank(a);u32 mask=0;for(u32 i=0;i<7;i++){LOOP_PAD();mask|=(u32)a[i]<<i;}return (old&8191)|(mask<<13);}
@@ -59,14 +59,14 @@ unsigned long long lq_setup_call(FS_ARGS){
  if(lq.live){struct nm_state n;nm_capture(&n);for(u32 s=0;s<2;s++){LOOP_PAD();u32 m=lq_selected(&menu_control.options,&n,s);lq.mode[s]=m;lq.profile[s]=fs_dp()?2+s:s;lq.pattern[s]=menu_control.options.lanep[lq.profile[s]];
   if((m>=6&&lq_native(s)[8])||!mm_lane_pattern_valid(lq.pattern[s]))lq.mode[s]=MM_LANE_UNSET;}}
  unsigned long long r=lq_setup_body(FS_PASS);
- for(u32 s=0;s<2;s++){LOOP_PAD();u32 m=lq.mode[s];if(m<6||m>=9)continue;
+ for(u32 s=0;s<2;s++){LOOP_PAD();u32 m=lq.mode[s];if(m<=LQ_RRAN||m>=9)continue; /* R-RANDOM is native */
   /* Native linked-map bit8 is honored only for identical explicit choices.
    * Different battle templates stay independent; DP field templates are explicit. */
   u32 peer=1-s;
   if((lq_flags(s)&8)&&lq_same(s,peer,m)&&!(lq_flags(peer)&8))continue;
   lq_generate(m,lq.pattern[s],lq.realised[s]);u8 *map=lq_maps(s);for(u32 d=0;d<7;d++){LOOP_PAD();map[lq.realised[s][d]]=d;}map[7]=7;
  }
- for(u32 s=0;s<2;s++){LOOP_PAD();u32 p=1-s,m=lq.mode[s];if(m>=6&&m<9&&(lq_flags(s)&8)&&!(lq_flags(p)&8)&&lq_same(s,p,m)){for(u32 i=0;i<8;i++){LOOP_PAD();lq_maps(s)[i]=lq_maps(p)[i];lq.realised[s][i]=lq.realised[p][i];}}}
+ for(u32 s=0;s<2;s++){LOOP_PAD();u32 p=1-s,m=lq.mode[s];if(m>LQ_RRAN&&m<9&&(lq_flags(s)&8)&&!(lq_flags(p)&8)&&lq_same(s,p,m)){for(u32 i=0;i<8;i++){LOOP_PAD();lq_maps(s)[i]=lq_maps(p)[i];lq.realised[s][i]=lq.realised[p][i];}}}
 #if !defined(LANE_OPTIONS_TEST) || defined(QUICK_RETRY_TEST)
  qr_map_ready();
 #endif
@@ -82,7 +82,7 @@ static void lq_commands(void){
  u32 blocked=0;for(u32 s=first;s<last;s++){LOOP_PAD();blocked|=lq_no_score(&menu_control.options,&n,s);}
  for(u32 s=first;s<last;s++){LOOP_PAD();s32 x=both?365+s*140:378,y=8;u32 mode=lq_selected(&menu_control.options,&n,s);
   if(both){fs_text(s?"PLAYER 2":"PLAYER 1",0,x,y,100);y+=12;}
-  if(mode>=4&&mode<9){fs_text("CMD: ",0,x,y,100);if(mode>=7){lq_draw_pattern(menu_control.options.lanep[dp?2:s],mode==8,x+50,y);if(dp){y+=12;fs_text("CMD: ",0,x,y,100);lq_draw_pattern(menu_control.options.lanep[3],mode==8,x+50,y);}}else fs_text(mode==4?"H-RAN":mode==5?"ALL-SCR":"R-RAN",0,x+50,y,100);y+=12;}
+  if(mode>=4&&mode<9&&mode!=LQ_RRAN){fs_text("CMD: ",0,x,y,100);if(mode>=7){lq_draw_pattern(menu_control.options.lanep[dp?2:s],mode==8,x+50,y);if(dp){y+=12;fs_text("CMD: ",0,x,y,100);lq_draw_pattern(menu_control.options.lanep[3],mode==8,x+50,y);}}else fs_text(mode==4?"H-RAN":mode==5?"ALL-SCR":"R-RAN",0,x+50,y,100);y+=12;}
   if(n.regul){fs_text("CMD: REGUL",3,x,y,100);y+=12;}
   if(n.gambol){fs_text(n.gambol==1?"CMD: GJH":"CMD: GJA",0,x,y,100);y+=12;}
   if(blocked){fs_text("NO SCORE",3,x,y,100);y+=12;}

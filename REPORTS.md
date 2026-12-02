@@ -123,3 +123,27 @@
   - 全 6 ターゲット R5900 ランタイム (`console/host` × `quiet/prep/debug`) およびオフラインキャッシュエンジンビルド PASS、`dist/megamix.zip` (`16,107,611 B`, `sha256: a3f78b72554a0182f92306cfece09da54381abc3d742291b32514ea461bc0e5f`) を再生成。
   - `F:\Games\ISO\PS2\MEGAMIX\launcher\vdisc*.{bin,txt}` の HostFS ランタイムも最新版へ更新済み。
 
+
+---
+
+## 2026-12-02: ReMOD（PS2 IIDX ReMOD 0.5 / EMPRESS）の取り込みと重複 MOD MENU 項目の削除
+- **概要**: R.G.Matsu 氏の ReMOD（EX-HARD, ASSIST EASY, LIFT, R-RANDOM, DJ LEVEL VIEW, DETAIL OPTION）を MEGAMIX 上で動作させる。ReMOD は機械語のみの配布で再配布許諾が確認できないため、リポジトリ・ZIP には一切同梱せず、ユーザー手元の pnach を変換して取り込む方式とした。
+- **ビルダー**: `megamix.py remod PNACH_OR_PATCHER_FOLDER DIRECTORY` / `remod --remove DIRECTORY`。`tools/release/remod.py` が pnach の SHA-256（0.5 のみ）・セクション・元値を検証し `launcher/remod.bin`（テキスト 394 語 + `0xD0000..0x100000` のイメージ, CRC32 付き）を生成。
+- **ランチャー**: `remod.h` がコールドビルド／キャッシュ復元の後に適用。`vdisc*.txt` の `remod 1`（`remod_state`）、`K`（両者が触る 11 箇所・ReMOD 優先）、`X`（未適用 35 語）、`L`（イメージ内の語: ネイティブ継続先 → MEGAMIX フック）を全照合後に一括書き込み。
+- **連鎖**: `draw_hook`, `gsm_background_hard_hook`, `beam_hook`, `beam_scratch_hook`, `eighth_bomb_hook`, `pve_options_hook` を ReMOD の継続先へ接続。レーン色 `cur_tint` は ReMOD の `0xFF000` にも同期。DJ LEVEL の行判定を追加曲 ID（104..122, 128..254）へ拡張（`remod_row_{a,b}_hook`）。R-RANDOM は ReMOD のネイティブ値 5 を使用（`lane` 設定値 6 と対応）。
+- **削除した MOD MENU 項目**: FLOATING HI-SPEED / LOCK COVER、LIFT、R-RAN、ADJUSTMENT TIMING、（CUSTOMIZE PLAY SCENE の）FAST/SLOW、F/S COUNTERS、GHOST。旧実装（FHS / LIFT / FAST/SLOW）は素通しまたは常時 OFF。GAS は EX-HARD / A-EASY / HAZARD 選択時は非作動。
+- **制限**: EX-HARD CLEAR フォルダ（ID 59 が CUSTOM フォルダと衝突）は未対応。判定タイミングは両プレイヤー共通。ReMOD 未導入時は上記機能は使えない。
+- **検証**:
+  - ホスト側で `remod_bind()` を再現し、6 ランタイム × 480i / 480p / 480p480 の 18 構成で全期待値一致。
+  - PCSX2（HostFS・作業コピー、873 曲構成）で起動〜選曲〜プレイ〜リザルト〜セーブを実行し、オプション画面（R-RAN / EX-HARD / LIFT）、DETAIL OPTION、LIFT 調整（白/緑数字）、FAST/SLOW、EX-HARD（黄ゲージ・POOR -18%）、TIMING STATUS、追加曲の DJ LEVEL プレートと EX-HARD ランプ（レコード値をメモリへ書き込んで表示確認）、MOD MENU・プレビュー編集の項目削除を確認。
+  - 未確認: 実機（USB / MMCE）、2P BATTLE / DP、8th フレームパック併用、ASSIST EASY / FLOATING の実プレイ、EX-HARD クリア記録のセーブ→再読込。
+
+---
+
+## 2026-12-02: 2P BATTLE 別難易度の常時有効化・カーソル連動・README 更新
+- **変更**: `SPLIT BATTLE DIFF` を MOD MENU から削除し常時有効化。`bd_want`（2P の希望難易度）と `bd_p2_diff`（その曲での実効難易度）を分離し、毎フレーム `bd_sync()` で解決。組み合わせ可能な別難易度が無い曲では、どちらの SELECT でもネイティブの難易度変更を行い両カーソルを連動。
+- **STANDARD 対応**: STANDARD は SELECT 判定が `0x130010`（FREE は `0x130350`）のため、対応する 5 箇所もフック。ステージ制限は `chart_listed()` で判定。
+- **表示**: 1P / 2P タグを難易度ダイヤの左上 / 右上へ移動。ANOTHER / BLACK が同じダイヤに重なる場合は `1P:A` / `2P:B`。旧 `2P:SAME` 表示は廃止。
+- **修正した従来の不具合**: 譜面の無い難易度（例: 5.1.1. の HYPER はファイルだけ存在）を 2P が選べた／追加曲（負の ID）で判定が効かない／2 PLAYERS（DP 譜面を 2 人で分担）にも適用されうる／コース等の譜面読込に影響しうる。
+- **検証 (PCSX2)**: FREE で EMPRESS 曲・追加曲の独立選択とプレイ（1P NORMAL / 2P HYPER の別譜面）、ANOTHER のみ音源が異なる One More Lovely と単一譜面の 5.1.1. の連動、STANDARD のステージ制限下の連動を確認。未確認: BLACK の同時選択、RANDOM SELECT、Quick Retry、実機。
+- **参考**: One More Lovely の BGA ノイズは ReMOD なし・1P でも発生（PCSX2）。今回の変更とは無関係、原因未調査。

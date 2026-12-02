@@ -195,7 +195,7 @@ static __attribute__((noinline)) void pvu_select(u8 *scene){
  }else if(pv->phase==PV_RETURN){
   mm_copy(MS_STATE,pv->ms,sizeof pv->ms);pv_restore();pv->phase=PV_DONE;
  }
- if(pv->phase==PV_DONE){PVT(0x70);menu.active=1;menu.page=MENU_ROOT;menu.row=5;menu.release=1;menu.error=0;pv_editor_adopt();free_(pv);pv=0;}
+ if(pv->phase==PV_DONE){PVT(0x70);menu.active=1;menu.page=MENU_ROOT;menu.row=4;menu.release=1;menu.error=0;pv_editor_adopt();free_(pv);pv=0;}
 }
 #include "play_preview_editor.c"
 #if defined(__mips__)

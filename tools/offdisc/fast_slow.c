@@ -55,6 +55,7 @@ extern unsigned long long fs_ghost_body(FS_ARGS);
 unsigned long long fs_ghost_call(FS_ARGS){
     if(PLAY_PREVIEW_ACTIVE())return 0; /* editor has isolated visual samples */
     u8 *p=(u8 *)(unsigned long)fs_settings();u8 kind=p[5],enabled=p[6];
+    if(!fast_slow_enabled){fs_ghost_side=2;return fs_ghost_body(FS_PASS);} /* native / ReMOD owner */
     fs_pair_drawn=0;u32 types[2]={fs_player_ghost(0),fs_player_ghost(1)};unsigned long long result=0;
     /* Retail1FB950 retains all target-score/availability/AUTO/lane-cover gates.
      * It only reads these bytes. Bound the override to this synchronous draw;
@@ -254,6 +255,9 @@ static void fs_word_position(u32 hud,u32 side,u32 type,s32 *x,s32 *y)
 unsigned long long fs_ghost_text(FS_ARGS,unsigned long long ninth,unsigned long long side)
 {
     u32 hud=fs_word(0x2ad5e8),mode=side<2?fs_player_ghost((u32)side):0;
+#ifndef FAST_SLOW_TEST
+    if(!fast_slow_enabled)return fs_native_small_text(a,b,c,d,e,f,g,h,ninth);
+#endif
 #if !defined(FAST_SLOW_TEST) || defined(FS_GHOST_DRIVER_TEST)
     if(fs_ghost_side<2&&side!=fs_ghost_side)return 0;
 #endif

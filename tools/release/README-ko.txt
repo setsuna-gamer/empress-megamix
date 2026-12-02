@@ -13,9 +13,6 @@ PCSX2를 사용한다면 가상 메모리 카드 파일을 백업하세요.
 ----------------------
 
 - 메모리 부족으로 일부 곡이 로딩 중 멈출 수 있습니다.
-- Floating Hi-Speed와 LIFT를 함께 쓰면 문제가 생길 수 있습니다.
-  녹숫(GN) 조절이 잘 안 되면 Lock Cover를 꺼 주세요.
-- LIFT는 레인 커버와 같은 이미지를 사용합니다.
 - ELF가 MEGAMIX 폴더 밖에 있으면 런처 설정이 제대로 저장되지 않을 수 있습니다.
 - STATISTICS와 RIVAL 메뉴는 수정하지 않아 정상적으로 동작하지 않을 가능성이 있습니다.
 - MEGAMIX의 전체 해금은 GALLERY에는 적용되지 않습니다.
@@ -139,6 +136,18 @@ Linux/macOS의 시스템 관리 Python에서는 가상 환경을 사용하세요
 
 완성된 MEGAMIX 폴더를 USB 드라이브 또는 MMCE 카드에 복사한 뒤 안전하게 제거하세요.
 ISO와 빌더 파일은 PC에 두면 됩니다.
+
+ReMOD (선택)
+------------
+
+R.G.Matsu의 ReMOD는 포함되어 있지 않습니다. PS2 IIDX ReMOD Patcher 0.5를 준비해
+그 폴더(또는 SLPM-55221용 .pnach)를 지정하세요.
+EMPRESS ISO 자체에는 패치하지 말고 원본 그대로 사용하세요.
+
+    python3 megamix.py remod "path/to/PS2 IIDX ReMOD Patcher" "path/to/MEGAMIX"
+    python3 megamix.py remod --remove "path/to/MEGAMIX"
+
+기본 세트를 다시 만들면 명령을 다시 실행하세요. 런처 캐시는 다시 만들 필요가 없습니다.
 
 에뮬레이터 / HostFs 빌드
 ------------------------
@@ -274,13 +283,13 @@ Lane options (배치 옵션)
 ------------------------
 
 - NORMAL, MIRROR, RANDOM, S-RANDOM, H-RAN, ALL-SCR.
-- R-RANDOM, Random Trainer.
+- Random Trainer.
 - RANDOM+, S-RAN+, MIRROR+: 먼저 호환되는 기본 배치 옵션을 선택하세요.
 - Trainer pattern: 7키 배치를 직접 지정하거나, 흰색/파란색 건반의 도착 위치를 지정하고
   각 색상 그룹 안에서 랜덤을 적용합니다.
 - Field: DP에서 왼쪽 또는 오른쪽의 Trainer 배치를 선택합니다.
 
-R-RANDOM과 Trainer는 7키 플레이용입니다.
+Trainer는 7키 플레이용입니다.
 이 빌드에서는 Trainer를 사용해도 일반 스코어와 클리어 램프를 저장할 수 있습니다.
 
 Player options (플레이어 옵션)
@@ -288,15 +297,6 @@ Player options (플레이어 옵션)
 
 - Gauge Auto Shift: 하드 게이지가 소진돼도 더 쉬운 게이지로 계속 플레이할 수 있습니다.
   RESULT에서 SELECT를 누르면 표시할 게이지 결과를 전환합니다.
-- Floating Hi-Speed: FHS를 켭니다. Lock cover / START reset은 별도로 설정할 수 있습니다.
-  조작법은 '플레이'를 참고하세요.
-- LIFT: 아래쪽 커버와 판정선 올리기를 켭니다.
-
-Adjustment timing (판정 타이밍 조정)
-------------------------------------
-
-메인 Options 화면으로 돌아가지 않고 판정 오프셋을 바꿀 수 있습니다.
-배틀에서는 플레이어별로 설정하고, DP는 양쪽에 같은 값을 사용합니다.
 
 Game options (게임 옵션)
 ------------------------
@@ -324,7 +324,7 @@ Rebind controller (컨트롤러 재설정)
 Customize play scene (플레이 화면 커스터마이즈)
 ----------------------------------------------
 
-실시간 스킨 에디터를 엽니다. FAST/SLOW와 BPM 변속 알림도 여기서 설정합니다.
+실시간 스킨 에디터를 엽니다. BPM 변속 알림도 여기서 설정합니다.
 
 스킨 커스터마이즈
 -----------------
@@ -338,10 +338,7 @@ Customize play scene (플레이 화면 커스터마이즈)
 - Keybeam height: 키 빔 높이.
 - Note height: 노트 높이.
 - Judgement height: 판정 문자 높이.
-- FAST/SLOW: OFF, TYPE A / B / C.
-- F/S counters: 판정 개수 옆에 FAST/SLOW 누적 개수를 표시하거나 숨깁니다.
 - BPM notice: OFF, TYPE A / B / C / D.
-- Ghost: OFF, TYPE A / B / C.
 - Frame: 기존 EMPRESS 프레임.
 - Notes: EMPRESS 노트 이미지.
 - Explosion art: RANDOM을 포함한 기존 EMPRESS 폭발 이펙트.
@@ -361,25 +358,39 @@ Original DP는 BGA 영역 대신 화면 중앙의 오버레이를 사용합니�
 플레이
 ------
 
-Floating Hi-Speed (FHS)
+ReMOD
+-----
+
+ReMOD를 설치하면 EX-HARD / ASSIST EASY 게이지, LIFT, R-RANDOM, DJ LEVEL VIEW,
+DETAIL OPTION(옵션 화면에서 SELECT)을 사용할 수 있습니다. DETAIL OPTION에서는 FAST/SLOW,
+고스트 스코어 위치, 하이스피드 종류(CLASSIC / FLOATING), 표시 영역 고정/정보,
+판정 타이밍을 설정합니다. 조작은 ReMOD를 따릅니다.
+
+기존 MOD MENU 항목(Floating Hi-Speed, Lock cover, LIFT, R-RANDOM, Adjustment timing,
+FAST/SLOW, F/S counters, Ghost)을 대체하며, ReMOD가 없으면 사용할 수 없습니다.
+일반 EMPRESS에서 ReMOD를 쓸 때와 다른 점:
+
+- EX-HARD CLEAR 폴더는 추가되지 않습니다. 램프와 기록은 그대로 동작합니다.
+- 판정 타이밍은 두 플레이어 공통입니다.
+- EX-HARD, ASSIST EASY, HAZARD에서는 Gauge Auto Shift가 동작하지 않습니다.
+
+곡 목록
+-------
+
+곡마다 한 줄인 폴더에서는 선택한 난이도의 채보가 없는 곡도 가장 가까운 낮은 난이도
+(없으면 높은 난이도)의 채보로 표시됩니다.
+
+2 PLAYERS BATTLE 난이도
 -----------------------
 
-Player options에서 FHS를 켠 뒤 START를 누른 채 SELECT를 짧게 눌렀다 놓으면
-일반 하이스피드와 플로팅 하이스피드를 전환합니다.
+선곡 화면에서 1P와 2P는 각자의 SELECT로 자신의 난이도를 바꿉니다(항상 켜짐).
+선택한 난이도 다이아몬드의 왼쪽 위에 1P, 오른쪽 위에 2P가 표시됩니다. ANOTHER와
+BLACK은 같은 다이아몬드를 쓰므로 1P:A(ANOTHER) / 2P:B(BLACK)처럼 표시합니다.
 
-Lock cover / START reset이 켜져 있으면 READY가 나올 때 커버 위치가 고정됩니다.
-플레이 중 START를 빠르게 두 번 누르면 SUDDEN+를 켜고 끄는 대신,
-현재 BPM에서 목표 녹숫에 맞게 배속을 다시 맞춥니다.
-READY 전에는 기존 커버 조작을 그대로 사용할 수 있습니다.
-START + SELECT를 길게 눌러 종료하는 조작도 그대로 됩니다.
-
-LIFT
-----
-
-START를 누른 채 턴테이블을 돌려 커버를 조절합니다.
-SUDDEN+가 보이면 SUDDEN+를 조절합니다. START를 빠르게 두 번 눌러 SUDDEN+를 끄고,
-LIFT를 조절한 뒤 다시 두 번 눌러 SUDDEN+를 켜세요.
-FHS 커버 고정을 사용한다면 둘 다 READY 전에 맞추세요.
+BGM이나 키음이 다른 난이도, 채보가 없거나 선택할 수 없는 난이도는 함께 고를 수
+없습니다. 1P 난이도와 함께 고를 수 있는 다른 난이도가 없으면 커서가 연동되어
+어느 쪽 SELECT로도 두 플레이어의 난이도가 함께 바뀝니다.
+STANDARD의 RANDOM SELECT에서는 두 플레이어 모두 1P의 난이도가 됩니다.
 
 재시도와 RANDOM 배치 유지
 ------------------------
@@ -409,7 +420,6 @@ PC 빌더는 스코어 세이브를 만들지 않습니다. 런처에서 플레�
 
 새 형식은 두 세대를 유지하므로 저장이 중단되면 이전 세대로 돌아갈 수 있습니다.
 그래도 정상적인 카드는 필요합니다. 저장 중에 전원을 끄거나 카드를 빼지 마세요.
-FAST/SLOW 카운터는 표시용이며 저장되지 않습니다.
 
 런처와 MOD MENU 설정은 스코어 세이브와 별개입니다.
 Game ID를 지원하는 MMCE 장치에서는 기본값으로 PIZD-00000을 사용합니다.
@@ -423,6 +433,7 @@ Game ID를 지원하는 MMCE 장치에서는 기본값으로 PIZD-00000을 사�
 - bluric의 480p 패치 (https://github.com/blurtic2/iidx-ps2-480p):
   이 프로젝트를 시작하게 된 계기.
 - 95jack의 EMPRESS CS FAST/SLOW 패치 (https://www.youtube.com/watch?v=anNfo8uBubE).
+- R.G.Matsu의 PS2 IIDX ReMOD(미포함).
 - PS2SDK / ps2dev (https://github.com/ps2dev/ps2sdk): SDK와 드라이버.
 - gsKit (https://github.com/ps2dev/gsKit): 런처 그래픽.
 - MMCEMAN (https://github.com/ps2-mmce/mmceman): MMCE 지원.

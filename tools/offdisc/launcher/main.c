@@ -2235,6 +2235,7 @@ static int build(u32 *entry){if(!lpl_enabled)return build_profile_body(entry);un
 
 
 #ifndef HOST_TEST
+#include "remod.h"
 /* ---- screen ---- */
 static GSGLOBAL *gs;
 static GSTEXTURE t_logo, t_font;
@@ -2928,6 +2929,8 @@ int main(int argc,char **argv)
 #endif
     log_start();
     i = build(&entry);
+    if(!i && remod_bind()<0)
+        for(k=0;k<300;k++)message(remod_error,"Starting without ReMOD");
 #ifdef USB_HID
     mui_trace_phase("build: return",i);
 #endif

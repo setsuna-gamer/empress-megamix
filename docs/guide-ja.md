@@ -15,9 +15,6 @@ MEGAMIXを使う前に、元のセーブを必ずバックアップしてくだ�
 ## 既知の不具合・制限
 
 - メモリ不足により、一部の曲でロード中にフリーズすることがあります。
-- Floating Hi-SpeedとLIFTの併用には不具合があります。
-  緑数字（GN）の調整がうまくいかない場合はLock CoverをOFFにしてください。
-- LIFTの画像はレーンカバーと共通です。
 - ELFをMEGAMIXフォルダの外に置くと、ランチャーの設定が正しく保存されない
   場合があります。
 - STATISTICSとRIVALは手を入れていないため、正常に動かない可能性があります。
@@ -153,6 +150,20 @@ python3 megamix.py install "path/to/HAPPY-SKY-pack" "path/to/MEGAMIX"
 
 完成したMEGAMIXフォルダをUSBストレージまたはMMCEのカードへコピーし、
 安全な取り外しを行ってください。ISOやビルダーのファイルはPC側に置いておきます。
+
+## ReMOD（任意）
+
+R.G.Matsu氏のReMODは同梱していません。PS2 IIDX ReMOD Patcher 0.5を用意し、
+そのフォルダ（またはSLPM-55221用の.pnach）を指定してください。
+EMPRESSのISO自体にはパッチを当てず、元のまま使ってください。
+
+```sh
+python3 megamix.py remod "path/to/PS2 IIDX ReMOD Patcher" "path/to/MEGAMIX"
+python3 megamix.py remod --remove "path/to/MEGAMIX"
+```
+
+基本セットを作り直したときは、もう一度実行してください。
+ランチャーのキャッシュを作り直す必要はありません。
 
 ## エミュレーター / HostFs用
 
@@ -294,27 +305,19 @@ STARTとSELECT自体を割り当てる場合もあります。
 ## Lane options（譜面オプション）
 
 - NORMAL、MIRROR、RANDOM、S-RANDOM、H-RAN、ALL-SCR。
-- R-RANDOM、Random Trainer。
+- Random Trainer。
 - RANDOM+、S-RAN+、MIRROR+：先に対応する基本オプションを選んでください。
 - Trainer pattern：7鍵の配置を直接指定するか、白鍵・黒鍵（青ノーツ）の配置先を指定し、
   各色のグループ内でランダムに入れ替えます。
 - Field：DPでは左側・右側のTrainer配置を選びます。
 
-R-RANDOMとTrainerは7鍵プレイ用です。
+Trainerは7鍵プレイ用です。
 このビルドでは、Trainerを使用しても通常のスコア・クリアランプを保存できます。
 
 ## Player options（プレイヤー設定）
 
 - Gauge Auto Shift：HARDゲージが尽きても、より易しいゲージでプレイを続けられます。
   RESULTでSELECTを押すと、表示するゲージの結果を切り替えられます。
-- Floating Hi-Speed：FHSを有効にします。Lock cover / START resetは別途設定できます。
-  操作は「プレイ」を参照してください。
-- LIFT：下側のカバーと判定ラインの引き上げを有効にします。
-
-## Adjustment timing（判定タイミング調整）
-
-メインのOptions画面に戻らずに判定オフセットを変更できます。
-BATTLEではプレイヤーごとに設定でき、DPでは左右共通の値を使います。
 
 ## Game options（ゲーム設定）
 
@@ -339,7 +342,7 @@ USBを割り当て済みのプレイヤー向けです。
 
 ## Customize play scene（プレイ画面のカスタマイズ）
 
-ライブスキンエディターを開きます。FAST/SLOWとBPM変化通知もここで設定できます。
+ライブスキンエディターを開きます。BPM変化通知もここで設定できます。
 
 ## スキンカスタマイズ
 
@@ -352,10 +355,7 @@ USBを割り当て済みのプレイヤー向けです。
 - Keybeam height：キービームの高さ。
 - Note height：ノーツの高さ。
 - Judgement height：判定文字の高さ。
-- FAST/SLOW：OFF、TYPE A / B / C。
-- F/S counters：判定数表示の横にFAST/SLOWの累計を表示・非表示。
 - BPM notice：OFF、TYPE A / B / C / D。
-- Ghost：OFF、TYPE A / B / C。
 - Frame：従来のEMPRESSのフレーム。
 - Notes：EMPRESSのノーツ画像。
 - Explosion art：RANDOMを含む、従来のEMPRESSの判定爆発。
@@ -374,22 +374,37 @@ BATTLEではP1とP2の値が横に並びます。対応する設定・画像は�
 
 ## プレイ
 
-## Floating Hi-Speed（FHS）
+## ReMOD
 
-Player optionsでFHSを有効にした後、STARTを押しながらSELECTを短く押して離すと、
-通常ハイスピードとフローティングハイスピードを切り替えられます。
+ReMODを入れると、EX-HARD・ASSIST EASYゲージ、LIFT、R-RANDOM、DJ LEVEL VIEW、
+DETAIL OPTION（オプション画面でSELECT）が使えます。DETAIL OPTIONでは、FAST/SLOW、
+ゴーストスコアの位置、ハイスピードの種類（CLASSIC / FLOATING）、表示エリアのロックと
+情報表示、判定タイミング調整を設定できます。操作方法はReMODのものに従います。
 
-Lock cover / START resetがONの場合、READYが出るとカバー位置が固定されます。
-プレイ中のSTART 2連打はSUDDEN+の切り替えではなく、現在のBPMで目標の緑数字に
-合わせ直す操作になります。READY前は従来どおりカバーを操作できます。
-START + SELECTの長押しによる終了も、そのまま使えます。
+これらは、以前のMOD MENUの項目（Floating Hi-Speed、Lock cover、LIFT、R-RANDOM、
+Adjustment timing、FAST/SLOW、F/S counters、Ghost）を置き換えます。
+ReMODを入れていない場合、これらの機能は使えません。
+通常のEMPRESSでReMODを使う場合との違いは以下のとおりです。
 
-## LIFT
+- EX-HARD CLEARフォルダは追加されません。ランプと記録は通常どおりです。
+- 判定タイミングは両プレイヤー共通です。
+- EX-HARD・ASSIST EASY・HAZARDではGauge Auto Shiftは働きません。
 
-STARTを押しながらターンテーブルを回すとカバーを調整できます。
-SUDDEN+が表示されている間はSUDDEN+を調整します。STARTを2連打してSUDDEN+を消し、
-LIFTを調整してから、もう一度2連打でSUDDEN+を戻してください。
-FHSのカバーロックを使う場合は、両方ともREADY前に調整してください。
+## 曲リスト
+
+1曲1行のフォルダでは、選択中の難易度の譜面がない曲も、下方向（なければ上方向）で
+最も近い難易度の譜面で表示されます。
+
+## 2 PLAYERS BATTLEの難易度
+
+選曲画面では、1P・2PそれぞれのSELECTで自分の難易度を変更します（常に有効です）。
+選択中の難易度のダイヤの左上に1P、右上に2Pと表示されます。ANOTHERとBLACKは
+同じダイヤに重なるため、1P:A（ANOTHER）/ 2P:B（BLACK）のように表示します。
+
+BGMやキー音が異なる難易度、譜面がない難易度、選択できない難易度とは組み合わせ
+られません。1Pの難易度と組み合わせられる別の難易度がない場合はカーソルが連動し、
+どちらのSELECTでも2人の難易度が一緒に動きます。
+STANDARDのRANDOM SELECTでは、2人とも1Pの難易度になります。
 
 ## リトライとRANDOM配置の維持
 
@@ -418,7 +433,6 @@ PC側のビルダーはスコアのセーブを作りません。ランチャー
 
 新形式は2世代を保持するため、保存が中断されても前の世代に戻せます。
 ただし正常なカードは必要です。保存中に電源を切ったり、カードを抜いたりしないでください。
-FAST/SLOWの累計は表示のみで、セーブされません。
 
 ランチャーとMOD MENUの設定は、スコアのセーブとは別です。
 Game ID対応のMMCEデバイスでは、標準でPIZD-00000を使います。
@@ -432,6 +446,7 @@ Game ID対応のMMCEデバイスでは、標準でPIZD-00000を使います。
 - bluric氏の480pパッチ（https://github.com/blurtic2/iidx-ps2-480p）：
   このプロジェクトのきっかけ。
 - 95jack氏のEMPRESS CS FAST/SLOWパッチ（https://www.youtube.com/watch?v=anNfo8uBubE）。
+- R.G.Matsu氏のPS2 IIDX ReMOD（同梱していません）。
 - PS2SDK / ps2dev（https://github.com/ps2dev/ps2sdk）：SDKとドライバー。
 - gsKit（https://github.com/ps2dev/gsKit）：ランチャーの描画。
 - MMCEMAN（https://github.com/ps2-mmce/mmceman）：MMCE対応。

@@ -4,6 +4,7 @@
   python3 megamix.py GAME.iso OUTPUT
   python3 megamix.py install APPEND_PACK MEGAMIX_DIRECTORY
   python3 megamix.py verify DIRECTORY
+  python3 megamix.py remod PNACH_OR_PATCHER_FOLDER DIRECTORY
   python3 megamix.py cache DIRECTORY --game-path mmce0:/MEGAMIX/
 
 EMPRESS Disc1 creates a base; all other supported discs create independent append
@@ -672,6 +673,15 @@ def main(argv=None):
         p.add_argument('--settings-path',help='console path to that separate configuration directory')
         p.add_argument('--temp-dir',type=Path,help='PC directory for temporary build files')
         a=p.parse_args(argv[1:]);generate(a.root,a.game_path,a.config_dir,a.settings_path,a.temp_dir)
+    elif argv and argv[0]=='remod':
+        import remod
+        p=argparse.ArgumentParser(description='Add or remove the EMPRESS ReMOD patch in an existing MEGAMIX directory')
+        p.add_argument('--remove',action='store_true',help='remove ReMOD instead: megamix.py remod --remove DIRECTORY')
+        p.add_argument('paths',nargs='+',type=Path,metavar='PNACH_OR_PATCHER_FOLDER DIRECTORY')
+        a=p.parse_args(argv[1:])
+        if len(a.paths)!=(1 if a.remove else 2):p.error('expected '+('DIRECTORY'if a.remove else 'PNACH_OR_PATCHER_FOLDER DIRECTORY'))
+        if a.remove:remod.remove(a.paths[0]);print('ReMOD removed')
+        else:remod.install(*a.paths);print('ReMOD installed')
     elif argv and argv[0] in ('install','verify'):
         command=argv.pop(0);p=argparse.ArgumentParser(description=__doc__)
         if command=='install':

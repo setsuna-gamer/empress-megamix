@@ -37,6 +37,8 @@ _Static_assert(__builtin_offsetof(skin_t, note_zoom) == 4 && __builtin_offsetof(
                __builtin_offsetof(skin_t, skin_first) == 12 && __builtin_offsetof(skin_t, beam_dy) == 16,
                "songdb.S note_hook / beam_hook offsets");
 _Static_assert(__builtin_offsetof(skin_t,field)==24 && sizeof(skin.field[0])==32 && __builtin_offsetof(skin_t,note_rows)==88,"per-field scalar hook ABI");
+/* ReMOD binding, filled by the launcher: ABI, active, its sprite colour word */
+u32 remod_state[3] = { 1, 0, 0 };
 u32 cur_tint = 0x808080;               /* vertex colour the game's sprite packets use (3 loads in FUN_00139200) */
 
 #ifdef HOST_TEST
@@ -429,7 +431,6 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
 #ifndef HOST_TEST
 #ifdef PLAY_LIFT
 static u32 lift_pixels(u32);static void lift_sync(void),lift_prepare(void),lift_draw(void);
-static u32 lift_route_mask;
 #endif
 #include "customize_render.c"
 #else
@@ -453,6 +454,7 @@ void frame_select(u8 *play)
 
 #ifndef HOST_TEST
 /* ---- Skin settings: lane brightness ---- */
+static void set_tint(u32 v) { cur_tint = v; if (remod_state[2]) *(volatile u32 *)(unsigned long)remod_state[2] = v; }
 void tint_body(u8 *entry, u16 *rect, u8 *params);                  /* songdb.S: the original FUN_00135540 */
 
 #include "eighth_hud.c"
@@ -486,13 +488,13 @@ void lane_draw(u8 *entry, u16 *rect, u8 *params, s32 k)
         r[0] = rect[0] + p[0]; r[1] = rect[1] + p[1]; r[2] = p[2]; r[3] = p[3];
         I32(params + 8) = px - p[0];
         I32(params + 12) = py - p[1];
-        cur_tint = p[4] ? skin.field[cs_lane_side(params)].tint : 0x808080;
+        set_tint(p[4] ? skin.field[cs_lane_side(params)].tint : 0x808080);
         tint_body(entry, r, params);
         LOOP_PAD();
     }
     I32(params + 8) = px;
     I32(params + 12) = py;
-    cur_tint = 0x808080;
+    set_tint(0x808080);
 }
 
 /* bpm_hook, nothing to show (no song selected / a folder row): the panel's BPM label (scene +0xa8) becomes MUSIC

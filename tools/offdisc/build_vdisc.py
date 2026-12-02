@@ -294,6 +294,9 @@ HOOKS[0x1e7998]=(JAL(0x205d40),'jal','lq_note_link_hook')
 for va in (0x18c994, 0x18d1bc, 0x18e28c, 0x18ea80, 0x18ef28):
     assert va not in HOOKS
     HOOKS[va]=(JAL(0x130350),'jal','bd_select_btn_hook')
+for va in (0x18c984, 0x18d1ac, 0x18e27c, 0x18ea70, 0x18ef18):
+    assert va not in HOOKS
+    HOOKS[va]=(JAL(0x130010),'jal','bd_select_btn_hook')
 HOOKS[0x13cdf0]=(JAL(0x13cb50),'jal','bd_chart_parse_hook')
 HOOKS[0x1e69dc]=(JAL(0x205d40),'jal','bd_notes_linked_hook')
 for va,w0,w1,sym in ((0x1942b0,0x27bdff80,0x3c020026,'bd_decide_draw_hook'),(0x1ead00,0x27bdfff0,0xffbf0000,'bd_mode_flags_hook'),(0x1e5040,0x27bdffc0,0xffbf0030,'bd_pacemaker_hook')):
@@ -377,6 +380,24 @@ DATA = {0x25f050 + 59 * 4: (0, 0x1c),
                                                         (0x21b4d0, 0x82a4002c), (0x21b630, 0x82a4002c),
                                                         (0x21b88c, 0x8044002c), (0x21b4b8, 0x26a2002c),
                                                         (0x21b618, 0x26a2002c), (0x21a748, 0x8044002c))}}  # lamp loads / ptrs
+# ReMOD (launcher/remod.bin, imported from the player's own pnach; never part of this source). Every expected
+# word is checked by the launcher BEFORE it writes anything.
+# K: sites both patch; ReMOD's word wins and chains to our hook through an L word below (or replaces our feature).
+REMOD_KEEP = (0x135720, 0x139430, 0x13943c, 0x17eb18, 0x1e88d4, 0x1e8fb8, 0x1f5eb8, 0x1fbd24, 0x1fe284, 0x1fe3ec,
+              0x1ff298)
+# X: ReMOD's EX-HARD CLEAR folder (id 59 = our CUSTOM folder, native list/menu layouts we relocate): not applied.
+REMOD_SKIP = (0x12fda4, 0x18cfd8, 0x18cfdc, 0x18f2f8, 0x18fd40, 0x190074, 0x190c60, 0x19190c, 0x191fd0, 0x1926f0,
+              0x192eb8, 0x1d8ab4, 0x1d8af0, 0x1d8d00, 0x1d8d04, 0x1d8d08, 0x1d8d0c, 0x1d8dfc, 0x1d8e80, 0x1dd578,
+              0x1df0e0, 0x1df410, 0x210d70, 0x2113b0, 0x2113c0, 0x211b60, 0x213590, 0x21408c, 0x21a78c, 0x21a7c4,
+              0x21ac24, 0x21ac64, 0x25d7dc, 0x25f13c, 0x25f22c)
+# L: words inside the ReMOD image (expected, new): native continuations -> our hooks
+REMOD_CHAIN = {0xe4438: (2, 0x135724, 'draw_hook'), 0xf9e68: (2, 0x1d95b0, 'gsm_background_hard_hook'),
+               0xfa47c: (2, 0x12fae0, 'beam_hook'), 0xfa494: (2, 0x12fae0, 'beam_scratch_hook'),
+               0xfa2cc: (2, 0x12fae0, 'eighth_bomb_hook'), 0xe6b94: (3, 0x203490, 'pve_options_hook')}
+REMOD_ROWS = {0xfe0bc: 'remod_row_a_hook', 0xfe1b0: 'remod_row_b_hook'}      # slti at,s1,99 ; beqz at
+# its lamp drawing also special-cases folder id 59: an id no row has
+REMOD_FOLDER = {0xfc030: 0x2401003b, 0xfc088: 0x3ac1003b, 0xfc0a8: 0x3bc1003b, 0xfc0c8: 0x3aa1003b,
+                0xfc0e8: 0x3a41003b, 0xfc134: 0x3861003b, 0xfd020: 0x3821003b}
 LAMP_RANGE = (0x187000, 0x197000)                # music-select scene: every byte access at offset 0x6e8
 
 
@@ -917,6 +938,15 @@ def main():
             at=int(p[1],16)
             assert at not in owned, ('Competing native hook owners',hex(at),owned.get(at),line)
             owned[at]=line
+    lines.append('remod 1 %x 12' % syms['remod_state'])
+    for va in REMOD_KEEP:
+        if va in owned:lines.append('K %x' % va)          # 1f5eb8 belongs to the preview editor only
+    lines += ['X %x' % va for va in REMOD_SKIP]
+    for va, (op, target, sym) in sorted(REMOD_CHAIN.items()):
+        if sym in syms:lines.append('L %x %08x %08x' % (va, op << 26 | target >> 2, op << 26 | syms[sym] >> 2))
+    for va, sym in sorted(REMOD_ROWS.items()):
+        lines += ['L %x 2a210063 %08x' % (va, J(syms[sym])), 'L %x 1020002a 00000000' % (va + 4)]
+    for va, w in sorted(REMOD_FOLDER.items()):lines.append('L %x %08x %08x' % (va, w, w & 0xffff0000 | 0x7ff))
     if args.export_reference:reference.export(args.export_reference)
     open(os.path.join(out, 'vdisc.txt'), 'w').write('\n'.join(lines) + '\n')
     print('runtime %d bytes at %x (block %d KB), conf %x, sdb %x, %d jal sites, %d words'

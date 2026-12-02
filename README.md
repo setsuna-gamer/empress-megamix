@@ -34,20 +34,43 @@ listed under Reporting bugs in the user guide.
 - Support for USB controllers
 - Native 480p
 - Reduced audio delay (by 13ms)
-- Expanded customizability
-    - Lane darkness, keybeam length, explosion size and note thickness
-    - FAST/SLOW and BPM notice
-    - Lift
-    - Live Playfield customization
-    - Per-player customization in BATTLE
-- QoL features
-    - Quick Retry and retaining RANDOM ("Chart Retry")
-    - R-RANDOM and RANDOM trainer
-    - Gauge Auto Shift
-    - Floating HI-SPEED and Lane Cover Lock
-    - Per-player offset adjustment from the Music Select menu
-    - Special lane modifiers (H-RAN, ALL-SCR and GAMBOL timings) available through a quick menu
+- Music select
+    - Songs without a chart in the selected difficulty stay listed with their closest chart
+    - Per-player difficulty in 2 PLAYERS BATTLE (always on, see below)
+- Live play scene editor, per player in BATTLE
+    - Lane light, keybeam height, note height, judgement height, explosion art and size
+    - Frame, notes, turntable, lane cover, play layout
+    - BPM notice
+- MOD MENU on Music Select
+    - Lane options: H-RAN, ALL-SCR, RANDOM+ / S-RAN+ / MIRROR+ and RANDOM trainer
+    - Player options: Gauge Auto Shift
+    - Game options: REGUL SPEED, GAMBOL timing, HAZARD and Quick Retry (with retained RANDOM)
+    - Controller rebinding
 - New savefile format to accomodate for expanded library (your original EMPRESS save is untouched)
+- Optional ReMOD support (see below)
+
+### ReMOD (not included)
+
+MEGAMIX can import your own copy of R.G.Matsu's PS2 IIDX ReMOD 0.5 (EMPRESS):
+
+```sh
+python3 megamix.py remod "path/to/PS2 IIDX ReMOD Patcher" "path/to/MEGAMIX"
+```
+
+It adds EX-HARD and ASSIST EASY gauges, LIFT, R-RANDOM, DJ LEVEL VIEW and the DETAIL
+OPTION page (FAST/SLOW, ghost score position, CLASSIC / FLOATING hi-speed, display area
+lock and info, timing adjustment). **These features need ReMOD:** MEGAMIX's former
+Floating Hi-Speed, Lock Cover, LIFT, R-RANDOM, Adjustment Timing, FAST/SLOW, F/S
+Counters and Ghost menu items were removed in its favour. Timing is shared by both
+players, and the EX-HARD CLEAR folder is not added. See the
+[guide](docs/guide.md#remod-optional).
+
+### Per-player difficulty in 2 PLAYERS BATTLE
+
+Each player's SELECT moves their own difficulty (1P / 2P tags mark the diamonds).
+Difficulties that use a different BGM or keysound bank cannot be mixed. When nothing
+else can be mixed with 1P's difficulty, the cursors are linked and either SELECT moves
+both. STANDARD follows its stage limits.
 
 ## Build the download
 
