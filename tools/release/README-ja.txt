@@ -308,6 +308,11 @@ Player options（プレイヤー設定）
 
 - Gauge Auto Shift：HARDゲージが尽きても、より易しいゲージでプレイを続けられます。
   RESULTでSELECTを押すと、表示するゲージの結果を切り替えられます。
+- SHIFT FLOOR：シフトで落ちる一番下のゲージ（ASSIST EASY / EASY / NORMAL / HARD。
+  ASSIST EASYはReMOD導入時のみ）。初期値はReMODありでASSIST EASY、なしでEASY。
+  開始ゲージより上を選んだ場合はシフトしません。
+- MODERN OPTION SCREEN：ON（初期値）で最新作風のオプション画面、OFFでEMPRESS本来の
+  パネルを使います。「オプション画面」を参照。
 
 Game options（ゲーム設定）
 --------------------------
@@ -382,9 +387,58 @@ Adjustment timing、FAST/SLOW、F/S counters、Ghost）を置き換えます。
 ReMODを入れていない場合、これらの機能は使えません。
 通常のEMPRESSでReMODを使う場合との違いは以下のとおりです。
 
-- EX-HARD CLEARフォルダは追加されません。ランプと記録は通常どおりです。
+- EX-HARD CLEARフォルダはFULL COMBOとHARD CLEARの間にあり、追加曲も入ります。
+  EX-HARDでクリアすると黄・赤の点滅ランプ、ASSIST EASYでのクリアはASSIST CLEARになります。
 - 判定タイミングは両プレイヤー共通です。
-- EX-HARD・ASSIST EASY・HAZARDではGauge Auto Shiftは働きません。
+- DETAIL OPTIONでは、ターンテーブルで項目を選び、鍵盤で値を変えます。
+  黒鍵で上、白鍵で下に移動し、一番上・一番下で止まります（ループしません）。
+- Gauge Auto ShiftはEX-HARD・ASSIST EASYでも働きます。HAZARDでは働きません。
+
+オプション画面
+--------------
+
+選曲画面でSTARTを押すと、最新作風のオプション画面が開きます。最新作と同じく、左に
+TARGET SCORE（スコアグラフの表示対象）の一覧、右にオプションの列が並びます。TARGET SCOREは
+ターンテーブルでスクロールし、中央のハイライト行が選択中です。鍵盤で各列を直接切り替え、
+どの列もループします。値はゲーム内の文字で表示し、1画面の中で文字の大きさを揃えています。
+
+SP:
+- STYLE（OFF / RANDOM / R-RAN / S-RAN / MIRROR）：1鍵で次、2鍵で前。
+- GAUGE（OFF / A-EASY / EASY / HARD / EX-HARD）：3鍵で次、4鍵で前。
+- ASSIST（OFF / A-SCR / 5KEYS / A-SCR 5KEYS）：5鍵で次、6鍵で前。
+- RANGE（OFF / SUDDEN+ / HIDDEN+ / SUDDEN+ HIDDEN+ / LIFT / LIFT SUDDEN+）：7鍵で次。
+
+DPは1画面に6列（STYLE L、STYLE R、GAUGE、ASSIST、FLIP、RANGE）が並びます。左右どちらの
+鍵盤でも、1/2鍵でその側のSTYLE（1鍵で次、2鍵で前）、3/4鍵でゲージ、5鍵でASSIST、
+6鍵でFLIP、7鍵でRANGEを切り替えます。
+
+そのモードで選べない値は飛ばされ、暗く表示されます。R-RAN、A-EASY、EX-HARD、LIFTは
+ReMODが必要です。ReMODがある場合、SELECTでこの画面とDETAIL OPTIONを切り替えます
+（DETAIL OPTION表示中はゲーム本来のスコアグラフ選択が画面下に出ます）。2人ともオプション
+画面を開いているとき（2 PLAYERS / BATTLE）は、各プレイヤーのパネルの位置に列を表示し、
+スコアグラフの選択はゲーム本来の画面下の枠のままです。EMPRESS本来のパネル（HI-SPEED、BATTLEなど）は表示され
+ません。使いたい場合はMOD MENUのMODERN OPTION SCREENをOFFにしてください。
+
+フォルダ内のソート
+------------------
+
+曲リストの右上に現在のソートが表示され、SELECTを押している間はそこにSORT MENUが開きます。
+押したまま2鍵か4鍵で次のソート、6鍵で前のソートに切り替わります
+（DualShockはL1 / R1で次、L2 / R2で前）。SELECTを押したときの難易度変更は従来どおりです。
+
+- DEFAULT：ゲーム本来の並び。
+- MUSIC NAME：アルファベット順。
+- DIFFICULTY：難易度（レベル）の低い順。
+- VERSION：収録バージョンの古い順。
+- MAX BPM：曲中の最大BPMの低い順。
+- DIFFICULTY TYPE：BEGINNER、NORMAL、HYPER、ANOTHER、BLACKの順。
+- CLEAR LAMP：未プレイ、FAILED、ASSIST、EASY、CLEAR、HARD、EX-HARD、FULL COMBOの順。
+- SCORE RATE：EXスコア率の高い順。未プレイは最後。
+- MISS COUNT：未プレイが先頭、その後ミスの多い順。
+- MY BEST：プレイ回数の多い順。
+
+同じ値の曲は曲名順です。選んだソートはSELECTを離したときにlauncher.cfgへ保存され、
+次回の起動時も引き継がれます。
 
 曲リスト
 --------

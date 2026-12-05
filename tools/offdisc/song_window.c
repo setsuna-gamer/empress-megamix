@@ -95,6 +95,35 @@ static s32 row_order(u8 *ctx,song_row_t *r,s32 mode,s32 dp,s32 smode)
     }
 }
 
+/* Music Select sort, SELECT + key 2/4 next, SELECT + key 6 previous (mod_menu.c).
+ * 0 keeps the native order; ties always fall back to the title order. */
+#define MS_SORTS 10
+u32 ms_sort;
+static const char *const ms_sort_names[MS_SORTS]={"DEFAULT","MUSIC NAME","DIFFICULTY","VERSION","MAX BPM",
+ "DIFFICULTY TYPE","CLEAR LAMP","SCORE RATE","MISS COUNT","MY BEST"};
+static s32 sort_key(song_row_t *r,s32 dp,s32 smode)
+{
+    u8 *rec=row_record(r->key),*sv=row_save(r->key,smode,r->diff);
+    s32 v,lamp,miss,ex,notes;
+    switch(ms_sort){
+    case 2:return rec[0x4a+(dp?5:0)+r->diff];                          /* level, low first */
+    case 3:                                                            /* version, oldest first */
+        v=r->key>=SONG_KEY?sdb.slot_fold[r->key-SONG_KEY]:sdb.emp_fold[r->key];
+        return v==NOFOLD?0:v==0?1:-v;                                  /* folders run newest first; CUSTOM last */
+    case 4:v=*(short *)(rec+0x44);return v<0?*(short *)(rec+0x42):v;  /* highest BPM, slow first */
+    case 5:return r->diff==3?0:r->diff==4?4:r->diff+1;                /* BEGINNER N H A BLACK */
+    case 6:lamp=sv[15]>>5;return lamp*2+(lamp==5&&(sv[0x1b]&0x80));   /* none F A E N H EX-HARD FC */
+    case 7:                                                            /* EX score / max, best first, unplayed last */
+        if(sv[0xb]>>4==9)return 1;
+        ex=(I32(sv+8)>>14)&0x3fff;
+        notes=dp?*(u16 *)(rec+0x112+r->diff*4)+*(u16 *)(rec+0x114+r->diff*4):*(u16 *)(rec+0x108+r->diff*2);
+        return notes>0?-(ex*5000/notes):0;
+    case 8:miss=(short)(*(u16 *)(sv+12)<<1);miss>>=1;return miss<0?-0x8000:-miss; /* unplayed, then most misses */
+    case 9:return -((I32(sv+12)>>15)&0x3fff);                         /* most plays */
+    default:return 0;
+    }
+}
+
 static void row_sift(s32 root,s32 end)
 {
     song_row_t v=window.rows[root];s32 child;
@@ -166,7 +195,7 @@ s32 fold_total(u8 *ctx,s32 id,s32 diff)
     pool_t *p=pool_of(ctx,0);s32 vf=vf_of(id),n;
     if (vf<0 || !p || !I32(ctx+0x2072c))return g_count(ctx,id,diff);
     n=p->cnt[vf][one_list(vf)?0:dix(diff)];
-    if (vf>=VF_LEVEL)n+=g_count(ctx,id,diff);
+    if (vf>=VF_LEVEL)n+=vf_game_count(ctx,vf,id,diff);
     return n;
 }
 
@@ -183,6 +212,14 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
     window_reset();
     if (vf<0 || !p || !I32(ctx+0x2072c)) {
         g_open(ctx,id,diff,songs,diffs);
+        if (ms_sort && window_storage()) {                  /* the game's own folders: EMPRESS songs only */
+            u8 *l=ctx+0x1fb80;n=I32(l+4);
+            if (n>0 && n<=LIST_MAX) {
+                for (i=0;i<n;i++) {window.rows[i].key=l[0x1f8+i];window.rows[i].diff=l[9+i];window.rows[i].order=sort_key(window.rows+i,dp,smode);LOOP_PAD();}
+                window.n=n;rows_sort();window.n=0;
+                for (i=0;i<n;i++) {l[0x1f8+i]=songs[i]=(u8)window.rows[i].key;l[9+i]=diffs[i]=window.rows[i].diff;LOOP_PAD();}
+            }
+        }
 #ifdef SELECT_PROFILE
         if(profile_start)sp_note(10,3,sp_span()-profile_start,id,d,0,0,0,0,0);
 #endif
@@ -222,7 +259,7 @@ void fold_copy(u8 *ctx,s32 id,s32 diff,u8 *songs,u8 *diffs)
 #ifdef SELECT_PROFILE
     if(profile_start)fill_ticks=sp_span()-profile_start;stage=sp_span();
 #endif
-    for (i=0;i<n;i++) {window.rows[i].order=row_order(ctx,window.rows+i,mode,dp,smode);LOOP_PAD();}
+    for (i=0;i<n;i++) {window.rows[i].order=ms_sort?sort_key(window.rows+i,dp,smode):row_order(ctx,window.rows+i,mode,dp,smode);LOOP_PAD();}
     rows_sort();
 #ifdef SELECT_PROFILE
     if(stage)sort_ticks=sp_span()-stage;

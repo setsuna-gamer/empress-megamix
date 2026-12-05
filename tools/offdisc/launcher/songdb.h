@@ -19,6 +19,7 @@
 #define FOLD0 59                       /* music-select folder ids FOLD0.. = our folders: 59 CUSTOM, 60.. versions */
 #define NFOLD 19                       /* CUSTOM + 16 PB version folders + SIRIUS + beatmania USA */
 #define NOFOLD 0xff
+#define EXH_FOLDER 78                  /* EX-HARD CLEAR (ReMOD only): before HARD CLEAR (32), one list */
 #define NOSLOT 0xffff
 /* asset_workspace1: ordinary words remain positive cuts from708000; flagged
  * words encode an absolute big-bank workspace span, including sector tails. */
@@ -34,7 +35,8 @@
 #define VF_ALPHA (VF_LEVEL + 12)
 #define VF_NOPLAY (VF_ALPHA + 7)
 #define VF_ALL (VF_NOPLAY + 1)
-#define NVF (VF_ALL + 1)
+#define VF_EXH (VF_ALL + 1)
+#define NVF (VF_EXH + 1)
 
 /* title sprites of added songs (wheel 0x12a, big 0x12b, genre 0x12c, artist 0x12d): loaded on demand into a few
  * slots per container (blank full-width strips the launcher adds, cont_strips) from the sprite bank file */

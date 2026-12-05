@@ -307,6 +307,11 @@ Player options
 
 - Gauge Auto Shift: keeps you playing on an easier gauge if HARD runs out.
   Press SELECT on RESULT to switch the displayed gauge result.
+- SHIFT FLOOR: the lowest gauge the shift falls to (ASSIST EASY / EASY /
+  NORMAL / HARD; ASSIST EASY needs ReMOD). Default: ASSIST EASY with ReMOD,
+  EASY without. A floor above the starting gauge means no shift.
+- MODERN OPTION SCREEN: ON (default) uses the modern option screen; OFF shows
+  the original EMPRESS panel. See Option screen.
 
 Game options
 ------------
@@ -380,9 +385,64 @@ These replace the former MOD MENU items (Floating Hi-Speed, Lock cover, LIFT,
 R-RANDOM, Adjustment timing, FAST/SLOW, F/S counters, Ghost). Without ReMOD they
 are unavailable. Differences from ReMOD on a normal EMPRESS disc:
 
-- The EX-HARD CLEAR folder is not added; lamps and records work normally.
+- The EX-HARD CLEAR folder sits between FULL COMBO and HARD CLEAR and lists added songs too.
+  EX-HARD clears show a yellow/red flashing lamp; ASSIST EASY clears give ASSIST CLEAR.
 - Timing is one value for both players.
-- Gauge Auto Shift is inactive on EX-HARD, ASSIST EASY and HAZARD.
+- On DETAIL OPTION the turntable picks the item and the keys change its value:
+  black keys move up, white keys move down. Values stop at the top and bottom.
+- Gauge Auto Shift also covers EX-HARD and ASSIST EASY; it is inactive on HAZARD.
+
+Option screen
+-------------
+
+START on Music Select opens the option screen in a modern layout: TARGET SCORE
+(the score graph target) as a list on the left, the option columns on the
+right. The turntable scrolls TARGET SCORE; the highlighted middle row is the
+current target. The keys change each column directly; every column loops.
+Values are drawn with the game's own lettering, all at one size on a screen.
+
+SP:
+- STYLE (OFF / RANDOM / R-RAN / S-RAN / MIRROR): key 1 next, key 2 previous.
+- GAUGE (OFF / A-EASY / EASY / HARD / EX-HARD): key 3 next, key 4 previous.
+- ASSIST (OFF / A-SCR / 5KEYS / A-SCR 5KEYS): key 5 next, key 6 previous.
+- RANGE (OFF / SUDDEN+ / HIDDEN+ / SUDDEN+ HIDDEN+ / LIFT / LIFT SUDDEN+):
+  key 7 next.
+
+DP uses one screen with six columns: STYLE L, STYLE R, GAUGE, ASSIST, FLIP and
+RANGE. On either keyboard, keys 1/2 change that side's STYLE (1 next,
+2 previous), keys 3/4 the gauge, key 5 ASSIST, key 6 FLIP and key 7 RANGE.
+
+Values the current mode does not allow are skipped and shown dimmed. R-RAN,
+A-EASY, EX-HARD and LIFT need ReMOD. With ReMOD, SELECT switches between this
+screen and DETAIL OPTION (the original score graph box returns at the bottom
+while DETAIL OPTION is shown). When both players have the option screen open
+(2 PLAYERS / BATTLE), each player's columns are shown over their own panel and
+the original score graph box stays at the bottom. The original EMPRESS panel
+(HI-SPEED, BATTLE and so on) is not shown; turn MOD MENU > MODERN OPTION SCREEN
+off to use it instead.
+
+Folder sort
+-----------
+
+The current sort is shown at the top right of the song list. Hold SELECT on
+Music Select to open the SORT MENU there.
+While holding it, key 2 or 4 picks the next sort and key 6 the previous one
+(DualShock: L1 / R1 next, L2 / R2 previous). SELECT still changes difficulty
+when pressed, as usual.
+
+- DEFAULT: the game's own order.
+- MUSIC NAME: A to Z.
+- DIFFICULTY: level, low first.
+- VERSION: oldest version first.
+- MAX BPM: highest BPM in the song, slow first.
+- DIFFICULTY TYPE: BEGINNER, NORMAL, HYPER, ANOTHER, BLACK.
+- CLEAR LAMP: no play, FAILED, ASSIST, EASY, CLEAR, HARD, EX-HARD, FULL COMBO.
+- SCORE RATE: best EX score rate first, unplayed last.
+- MISS COUNT: unplayed first, then most misses.
+- MY BEST: most plays first.
+
+Ties keep the title order. The sort is saved in launcher.cfg (written when
+SELECT is released) and restored on the next start.
 
 Song list
 ---------

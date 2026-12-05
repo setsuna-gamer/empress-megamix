@@ -271,6 +271,9 @@ static u32 bd_next_p2_diff(u32 d1)
 unsigned long long bd_select_btn(FS_ARGS)
 {
     (void)a; (void)b; (void)c; (void)d;
+    /* While an option panel is open (0x7a97d8+4i: 1 = closed), SELECT switches the option
+     * screen / DETAIL OPTION only: never the difficulty (and so the play data) behind it. */
+    if (*(volatile u32 *)0x7a97d8u > 1u || *(volatile u32 *)0x7a97dcu > 1u) return 0;
     if (!bd_active()) return MS_STATE && *(u32 *)(MS_STATE + 0x38) == 1u ? ((u32 (*)(void))0x130010)() : ((u32 (*)(void))0x130350)();
     u32 p1 = ((u32 (*)(u32))0x13ad60)(0u) & 0xffu;
     u32 p2 = ((u32 (*)(u32))0x13ad60)(1u) & 0xffu;

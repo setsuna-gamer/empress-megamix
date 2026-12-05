@@ -36,7 +36,9 @@ listed under Reporting bugs in the user guide.
 - Reduced audio delay (by 13ms)
 - Music select
     - Songs without a chart in the selected difficulty stay listed with their closest chart
+    - INFINITAS-style sort (current sort at the top right, SORT MENU while SELECT is held; key 2/4 next, key 6 previous; saved): DEFAULT, MUSIC NAME, DIFFICULTY, VERSION, MAX BPM, DIFFICULTY TYPE, CLEAR LAMP, SCORE RATE, MISS COUNT, MY BEST
     - Per-player difficulty in 2 PLAYERS BATTLE (always on, see below)
+    - Modern option screen: TARGET SCORE list on the left (turntable scrolls, middle row selected) and option columns on the right, like the current release; values drawn with the game's own lettering at one size per screen; SP has STYLE / GAUGE / ASSIST / RANGE per player (keys 1/2, 3/4, 5/6, 7), DP one six-column screen (STYLE L/R, GAUGE, ASSIST, FLIP, RANGE); all loop; SELECT toggles DETAIL OPTION with ReMOD; can be turned off in MOD MENU
 - Live play scene editor, per player in BATTLE
     - Lane light, keybeam height, note height, judgement height, explosion art and size
     - Frame, notes, turntable, lane cover, play layout
@@ -62,7 +64,8 @@ OPTION page (FAST/SLOW, ghost score position, CLASSIC / FLOATING hi-speed, displ
 lock and info, timing adjustment). **These features need ReMOD:** MEGAMIX's former
 Floating Hi-Speed, Lock Cover, LIFT, R-RANDOM, Adjustment Timing, FAST/SLOW, F/S
 Counters and Ghost menu items were removed in its favour. Timing is shared by both
-players, and the EX-HARD CLEAR folder is not added. See the
+players. EX-HARD clears get a yellow/red flashing lamp and an EX-HARD CLEAR folder
+(between FULL COMBO and HARD CLEAR, added songs included). See the
 [guide](docs/guide.md#remod-optional).
 
 ### Per-player difficulty in 2 PLAYERS BATTLE

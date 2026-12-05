@@ -7,6 +7,8 @@
 #include "menu_settings.h"
 extern struct mm_control menu_control;
 #define gsm_player(s) mm_gas(&menu_control.options,((u32 (*)(void))0x205d50)()?0:(s))
+/* MOD MENU "SHIFT FLOOR" (launcher.cfg gasfloor1/2): 0 A-EASY, 1 EASY, 2 NORMAL, 3 HARD. */
+#define gsm_floor(s) ((s32)menu_control.options.gas_floor[((u32 (*)(void))0x205d50)()?0:(s)])
 #define gsm_native(s) ((s32 *)(0x7a3420 + (s)*0x40))
 #define gsm_opt(s) ((s32 *)(0x7a32a0 + (s)*0x2c))
 #define gsm_mode() (((s32 (*)(void))0x1f5830)())
@@ -25,11 +27,26 @@ extern struct mm_control menu_control;
 #ifndef gsm_player
 #define gsm_player(s) 1u
 #endif
+#ifndef gsm_floor
+#define gsm_floor(s) 0
+#endif
+#ifndef gsm_remod
+#define gsm_remod() (remod_state[1]!=0)
+#endif
+/* Gauge ladder, lowest first. ReMOD (v0.5) adds ASSIST EASY (EASY gauge with
+ * option +0x1c = 2) and EX-HARD (gauge kind 5 with option +0x20 = 3; its fixed
+ * damage is ReMOD's patch inside the native updater 0x22f830). Each virtual
+ * gauge is the native gauge object with its own kind, run through the native
+ * coefficient/gain/updater with that type's option words. HAZARD (+0x20 = 2)
+ * and course kinds 3/4 stay native. */
+enum { GSM_AEASY, GSM_EASY, GSM_NORMAL, GSM_HARD, GSM_EXHARD, GSM_TYPES };
+static const s8 gsm_kind[GSM_TYPES]={1,1,0,2,5}, gsm_o7[GSM_TYPES]={2,1,0,0,0}, gsm_o8[GSM_TYPES]={0,0,0,1,3};
+#define gsm_hardish(t) ((t)>=GSM_HARD)
 u32 gauge_shift_enabled;
 static u32 gsm_active;
-static s32 gsm_start[2][16], gsm_gauge[2][3][16];
-static s32 gsm_options[2][2], gsm_best[2], gsm_view[2];
-static u16 gsm_graph[2][3][GSM_SAMPLES];
+static s32 gsm_start[2][16], gsm_gauge[2][GSM_TYPES][16];
+static s32 gsm_options[2][2], gsm_best[2], gsm_view[2], gsm_top[2], gsm_low[2];
+static u16 gsm_graph[2][GSM_TYPES][GSM_SAMPLES];
 static u32 gsm_n, gsm_seen[2], gsm_held[2];
 
 static void gsm_copy(s32 *dst, const s32 *src)
@@ -37,13 +54,23 @@ static void gsm_copy(s32 *dst, const s32 *src)
     s32 i;
     for (i=0;i<16;i++) { dst[i]=src[i]; LOOP_PAD(); }
 }
-/* The native cache stores EASY and HARD separately; HARD is 1 (2=HAZARD). */
+/* The native cache stores EASY and HARD separately; HARD is 1 (2=HAZARD,
+ * 3=ReMOD EX-HARD), EASY is 1 (2=ReMOD ASSIST EASY). */
 static void gsm_publish(s32 side)
 {
     s32 k=gsm_best[side];
     gsm_copy(gsm_native(side),gsm_gauge[side][k]);
-    gsm_opt(side)[7]=k==1;
-    gsm_opt(side)[8]=k==2;
+    gsm_opt(side)[7]=gsm_o7[k];
+    gsm_opt(side)[8]=gsm_o8[k];
+}
+/* The type a session starts with; -1 = leave native (HAZARD, course gauges). */
+static s32 gsm_type(s32 kind,s32 o7,s32 o8)
+{
+    if (o8==3 || kind==5) return GSM_EXHARD;
+    if (o8==2 || kind<0 || kind>2) return -1;
+    if (kind==2 || o8==1) return GSM_HARD;
+    if (kind==1) return o7==2 ? GSM_AEASY:GSM_EASY;
+    return o7==2 ? GSM_AEASY:o7==1 ? GSM_EASY:GSM_NORMAL;
 }
 void gsm_reset(void)
 {
@@ -63,33 +90,47 @@ void gsm_reset(void)
  * both lanes in DP and already reflect battle/P2 style routing. */
 void gsm_init(s32 n0,s32 n1)
 {
-    s32 s,k,j,notes,kind;
+    s32 s,k,j,notes,start,o7,o8;
     if (!gauge_shift_enabled || gsm_mode()!=4) return;
     for (s=0;s<2;s++) {
-        kind=gsm_native(s)[2]; notes=s ? n1:n0;
-        if (!gsm_player(s) || !(gsm_mask() & (1u<<s)) || kind<0 || kind>2 || !notes || gsm_opt(s)[8]>=2 || gsm_opt(s)[7]>=2) continue; /* HAZARD / ReMOD EX-HARD, A-EASY */
+        notes=s ? n1:n0; o7=gsm_opt(s)[7]; o8=gsm_opt(s)[8];
+        start=gsm_type(gsm_native(s)[2],o7,o8);
+        if (!gsm_player(s) || !(gsm_mask() & (1u<<s)) || start<0 || !notes) continue;
         gsm_copy(gsm_start[s],gsm_native(s));
-        gsm_options[s][0]=gsm_opt(s)[7]; gsm_options[s][1]=gsm_opt(s)[8];
-        for (k=0;k<3;k++) {
+        gsm_options[s][0]=o7; gsm_options[s][1]=o8;
+        /* Shift down from the chosen gauge to the player's floor (never above the
+         * start). ASSIST EASY exists only with ReMOD; without it the floor is EASY. */
+        k=gsm_floor(s);
+        if (k==GSM_AEASY && !gsm_remod()) k=GSM_EASY;
+        gsm_top[s]=start; gsm_low[s]=k>start ? start:k;
+        for (k=gsm_low[s];k<=start;k++) {
             s32 *g=gsm_gauge[s][k];
-            gsm_copy(g,gsm_native(s)); g[2]=k;
-            g[3]=g[4]=k==2 ? 5000:1100;
+            gsm_copy(g,gsm_native(s)); g[2]=gsm_kind[k];
+            g[3]=g[4]=gsm_hardish(k) ? 5000:1100;
+            /* The coefficient/gain tables may consult the per-side option words. */
+            gsm_opt(s)[7]=gsm_o7[k]; gsm_opt(s)[8]=gsm_o8[k];
             gsm_coeff(g);
             for (j=0;j<5;j++) { gsm_calc(g,j,(long long)notes); LOOP_PAD(); }
             LOOP_PAD();
         }
-        gsm_best[s]=gsm_view[s]=kind;
+        gsm_opt(s)[7]=o7; gsm_opt(s)[8]=o8;
+        gsm_best[s]=gsm_view[s]=start;
         gsm_active|=1u<<s;
         gsm_publish(s);
         LOOP_PAD();
     }
 }
+/* The highest gauge of the ladder that would still clear now: HARD/EX-HARD while
+ * alive, NORMAL/EASY at 80%, ASSIST EASY (60%) is the floor. */
 static s32 gsm_choose(s32 s)
 {
-    s32 start=gsm_start[s][2];
-    if (start==2 && gsm_gauge[s][2][4]>0) return 2;
-    if (start!=1 && gsm_gauge[s][0][4]>=4000) return 0;
-    return 1;
+    s32 k;
+    for (k=gsm_top[s];k>gsm_low[s];k--) {
+        s32 v=gsm_gauge[s][k][4];
+        if (gsm_hardish(k) ? v>0:v>=4000) return k;
+        LOOP_PAD();
+    }
+    return gsm_low[s];
 }
 void gsm_update(s32 side,s32 judge)
 {
@@ -97,10 +138,11 @@ void gsm_update(s32 side,s32 judge)
     u32 death;
     if ((u32)side>1 || !(gsm_active & (1u<<side))) { gsm_apply(gsm_native(side),judge); return; }
     old_easy=gsm_opt(side)[7]; old_hard=gsm_opt(side)[8]; death=gsm_death;
-    for (k=0;k<3;k++) {
+    for (k=gsm_low[side];k<=gsm_top[side];k++) {
         /* Reuse the original updater, including HARD's <30% damage relief and
-         * irreversible zero. Isolate the virtual death mask from stage flow. */
-        gsm_opt(side)[7]=k==1; gsm_opt(side)[8]=k==2;
+         * irreversible zero (and ReMOD's EX-HARD damage). Isolate the virtual
+         * death mask from stage flow. */
+        gsm_opt(side)[7]=gsm_o7[k]; gsm_opt(side)[8]=gsm_o8[k];
         gsm_apply(gsm_gauge[side][k],judge);
         gsm_death=death;
         LOOP_PAD();
@@ -109,8 +151,10 @@ void gsm_update(s32 side,s32 judge)
     gsm_best[side]=gsm_choose(side); gsm_publish(side);
 }
 /* Getter overrides describe the EARNED gauge, independent of result browsing. */
-s32 gsm_hard(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_best[s]==2:-1; }
-s32 gsm_easy(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_best[s]==1:-1; }
+s32 gsm_hard(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_hardish(gsm_best[s]):-1; }
+s32 gsm_easy(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_best[s]<=GSM_EASY:-1; }
+/* Raw HARD option value (0x1d9f30): 1 = HARD, 3 = ReMOD EX-HARD (its result code checks 3). */
+s32 gsm_hard_raw(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_o8[gsm_best[s]]:-1; }
 void gsm_history(void)
 {
     s32 s,k;
@@ -119,7 +163,7 @@ void gsm_history(void)
     /* Native history advances only on a 32-frame boundary. Never fabricate a
      * new sample for repeated draws, pauses, or a full native buffer. */
     for (s=0;s<2;s++) {
-        for (k=0;k<3;k++) { gsm_graph[s][k][n-1]=(u16)gsm_gauge[s][k][4]; LOOP_PAD(); }
+        for (k=0;k<GSM_TYPES;k++) { gsm_graph[s][k][n-1]=(u16)gsm_gauge[s][k][4]; LOOP_PAD(); }
         LOOP_PAD();
     }
     gsm_n=n;
@@ -162,14 +206,14 @@ void gsm_result_input(s32 s)
     if ((u32)s>1 || !(gsm_active & (1u<<s))) return;
     held=gsm_select(s)!=0;
     if (!gsm_seen[s]) { gsm_view[s]=gsm_best[s]; gsm_seen[s]=1; }
-    else if (held && !gsm_held[s]) gsm_view[s]=(gsm_view[s]+1)%3;
+    else if (held && !gsm_held[s]) gsm_view[s]=gsm_view[s]>=gsm_top[s] ? gsm_low[s]:gsm_view[s]+1;
     gsm_held[s]=held;
 }
 /* Only the native result BACKGROUND draw consults the browsed gauge.
  * Gameplay, result lamps and records keep using gsm_best through the getters. */
 s32 gsm_view_hard(s32 s)
 {
-    return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_view[s]==2:-1;
+    return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_hardish(gsm_view[s]):-1;
 }
 /* Return 1 when handled, 0 for untouched native/course/replay graphs. */
 s32 gsm_segment(s32 s,s32 idx)
@@ -187,7 +231,7 @@ s32 gsm_segment(s32 s,s32 idx)
     y1=199-a*170/50; y2=199-b*170/50;
     if (y2<y1) {t=y1;y1=y2;y2=t;}
     x=s*360+33+idx;
-    if (k==2 || (y1<64 && y2<64)) gsm_rect(x,y1,x+1,y2+3,0xff4000,16);
+    if (gsm_hardish(k) || (y1<64 && y2<64)) gsm_rect(x,y1,x+1,y2+3,0xff4000,16);
     else if (y1<63) {
         gsm_rect(x,y1,x+1,63,0xff6000,16);
         gsm_rect(x,63,x+1,y2+3,0xff00,16);

@@ -778,7 +778,7 @@ static int cfg_save(void)
     for(int i=0;i<n_styles;i++)if(!styles[i].on)EMIT("styleoff %s\n",styles[i].dir);
     int count=mm_emit(&shared_options,fields+n,MM_CFG_MAX-n-1);if(count<0)goto done;n+=count;
     {
-        const char *owned[14+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","profileslot","profiledir","profilegameid","profileprompt"};
+        const char *owned[14+MM_KEY_COUNT+CS_KEYS+MAXI+MAXSTYLE]={"video","savebatch","saveformat","saveuuid","lanebright","beamlen","noteh","noteskin","frame","settings","gas","fstype1","fstype2","fscounters","timing","nativecmd","native1","native2","fhs1","fhs2","fhsc1","fhsc2","fhsc3","fhsc4","fhsv1","fhsv2","fhsv3","fhsv4","fhsg1","fhsg2","fhsg3","fhsg4","lane1","lane2","lanep1","lanep2","lanep3","lanep4","gas2","fscounters2","timing2","bpmnotice1","bpmnotice2","quickretry1","quickretry2","lift1","lift2","lifth1","lifth2","liftspan1","liftspan2","liftspan3","liftspan4","sort","modernopt","gasfloor1","gasfloor2","profileslot","profiledir","profilegameid","profileprompt"};
         char dynamic[MAXI+MAXSTYLE][80];unsigned keys=13+MM_KEY_COUNT,d=0;
 #ifdef PORTABLE_LAUNCHER
         owned[keys++]="gamepath";
@@ -1707,7 +1707,12 @@ static int folders(void)
         }
     }
     if (!have1) seq[n++] = 1;
-    for (i = 3; i < 0x2c; i++) seq[n++] = i;
+    for (i = 3; i < 0x2c; i++) {
+        if (i == 0x20) seq[n++] = EXH_FOLDER;           /* EX-HARD CLEAR before HARD CLEAR; the runtime shows it with ReMOD */
+        seq[n++] = i;
+    }
+    for (k = 0; k < 4; k++) t[k][EXH_FOLDER] = t[k][0x20];  /* HARD CLEAR's caption/voice; ReMOD draws the title */
+    t[0][EXH_FOLDER] = t[0][0x24];                          /* red bar (NO CLEAR's); HARD CLEAR stays orange */
     memset(sdb->next, 0xff, sizeof sdb->next);
     for (i = 0; i + 1 < n; i++) sdb->next[seq[i]] = seq[i + 1];
     for (i = 0; i < sizeof TAB_SITES / sizeof TAB_SITES[0]; i++) {

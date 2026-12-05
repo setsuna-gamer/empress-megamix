@@ -32,6 +32,7 @@
         .equ O_FOLDN, 488
         .equ FOLD0, 59
         .equ NFOLD, 19
+        .equ EXH_FOLDER, 78
 
         .macro SQ r, off
         .word 0x7fa00000 | (\r << 16) | \off
@@ -850,7 +851,14 @@ vis_hook:
         nop
 1:      jr $ra
         move $v0, $zero
-3:      OURS $a1, $t0
+3:      li $at, EXH_FOLDER              # EX-HARD CLEAR: only with ReMOD
+        bne $a1, $at, 4f
+        nop
+        lui $v0, %hi(remod_state + 4)
+        lw $v0, %lo(remod_state + 4)($v0)
+        jr $ra
+        sltu $v0, $zero, $v0
+4:      OURS $a1, $t0
         SDB $v0
         addu $v0, $v0, $t0
         lbu $v0, O_FOLDN($v0)
@@ -1025,7 +1033,7 @@ gsm_end_hook:
         addiu $29,$29,16
 
         GSM_BODY gsm_hard_raw_body, 0x27bdffd0, 0xffbf0020, 0x1d9f38
-        GSM_GET_HOOK gsm_hard_raw_hook, gsm_hard_raw_body, gsm_hard
+        GSM_GET_HOOK gsm_hard_raw_hook, gsm_hard_raw_body, gsm_hard_raw
 
         .globl gsm_menu_hook
 gsm_menu_hook:                          # original scene malloc; also covers abort-without-results
@@ -1686,6 +1694,152 @@ ca_turn_hook:
         nop
         .endm
         REMOD_ROW remod_row_a_hook, 0xfe0c8, 0xfe16c
+        # ReMOD's EX-HARD CLEAR folder bar (its DJ LEVEL bar sprite): drawn tinted red like
+        # INFINITAS. Leaf stubs; 0x12fdd0's stack arguments are untouched.
+        # ReMOD DETAIL OPTION value change (0xe0a18, its decide-button block): keys
+        # instead (remod_detail_value); then ReMOD's own epilogue. s2 = pad, s1 = player,
+        # s3 = its state (+8 cursor), 0x50(sp) = side argument.
+        # 最新作風オプション画面: パネルごとのネイティブ鍵盤処理呼び出し（0x2076ac / 0x2076bc）。
+        # a0-a2 はそのまま、a3 に元の関数を入れて om_dispatch（C）へ。
+        .globl om_dispatch_a_hook
+om_dispatch_a_hook:
+        SAVE
+        lui $7, 0x20
+        jal om_dispatch
+        ori $7, $7, 0x7df0
+        RESTORE
+        jr $31
+        nop
+        .globl om_dispatch_b_hook
+om_dispatch_b_hook:
+        SAVE
+        lui $7, 0x20
+        jal om_dispatch
+        ori $7, $7, 0x86a0
+        RESTORE
+        jr $31
+        nop
+
+        # 最新作風オプション画面: グラフ選択（ターゲットスコア）の一覧を左のパネルに描き直す。
+        # 0x20ee70 の描画呼び出し（0x12fdd0 / 0x1e1730）をすべてここへ通し、om_gb_call（C）が
+        # 引数（a0-t3 と呼び出し側スタックの引数）を書き換えて行き先を返す（0 = 描かない）。
+        .globl om_gb_hook
+om_gb_hook:
+        addiu $29, $29, -0x40
+        sd $31, 0x30($29)
+        sw $4, 0($29)
+        sw $5, 4($29)
+        sw $6, 8($29)
+        sw $7, 12($29)
+        sw $8, 16($29)
+        sw $9, 20($29)
+        sw $10, 24($29)
+        sw $11, 28($29)
+        move $6, $31                    # 呼び出し元（site + 8）。jal の前に取る
+        move $4, $29
+        jal om_gb_call
+        addiu $5, $29, 0x40             # 呼び出し側の sp（スタック引数）
+        lw $4, 0($29)
+        lw $5, 4($29)
+        lw $6, 8($29)
+        lw $7, 12($29)
+        lw $8, 16($29)
+        lw $9, 20($29)
+        lw $10, 24($29)
+        lw $11, 28($29)
+        ld $31, 0x30($29)
+        beqz $2, 1f
+        addiu $29, $29, 0x40
+        jr $2
+        nop
+1:      jr $31
+        nop
+        # 選曲バーを畳む / 展開する呼び出し（0x18b830 ほか）。新画面を使う間（om_keep_wheel）は何もしない
+        .macro OM_WHEEL_HOOK sym, target
+        .globl \sym
+\sym:
+        lui $1, %hi(om_keep_wheel)
+        lw $1, %lo(om_keep_wheel)($1)
+        bnez $1, 1f
+        nop
+        j \target
+        nop
+1:      jr $31
+        nop
+        .endm
+        OM_WHEEL_HOOK om_wheel_fold_hook, 0x1dedc0
+        OM_WHEEL_HOOK om_folder_fold_hook, 0x21bed0
+        OM_WHEEL_HOOK om_wheel_unfold_hook, 0x1dedb0
+        OM_WHEEL_HOOK om_folder_unfold_hook, 0x21bec0
+        .globl om_panel_sp_hook
+om_panel_sp_hook:       # jal 0x209330（SP の旧パネル本体）。新画面を使うパネル（om_body_off の bit a0）は描かない
+        lui $1, %hi(om_body_off)
+        lw $1, %lo(om_body_off)($1)
+        srlv $1, $1, $4
+        andi $1, $1, 1
+        bnez $1, 1f
+        nop
+        j 0x209330
+        nop
+1:      jr $31
+        nop
+
+        .globl om_panel_remod_hook
+om_panel_remod_hook:    # ReMOD の旧パネル経路（t9 = 0x209330 / 0x20a030、j 0xe1888）。新画面を使うパネル（om_body_off の bit a0）は描かない
+        lui $1, %hi(om_body_off)
+        lw $1, %lo(om_body_off)($1)
+        srlv $1, $1, $4
+        andi $1, $1, 1
+        bnez $1, 1f
+        nop
+        j 0xe1888
+        nop
+1:      jr $31
+        nop
+
+        .globl om_panel_dp_hook
+om_panel_dp_hook:       # jal 0x20a030（DP の旧パネル本体）。新画面を使うパネル（om_body_off の bit a0）は描かない
+        lui $1, %hi(om_body_off)
+        lw $1, %lo(om_body_off)($1)
+        srlv $1, $1, $4
+        andi $1, $1, 1
+        bnez $1, 1f
+        nop
+        j 0x20a030
+        nop
+1:      jr $31
+        nop
+
+        .globl remod_detail_value_hook
+remod_detail_value_hook:
+        lw $2, 8($19)
+        lui $1, 0xe
+        addu $1, $1, $2
+        lbu $6, 0x5e10($1)              # item at the cursor
+        move $4, $18
+        move $5, $17
+        jal remod_detail_value
+        lw $7, 0x50($29)
+        j 0xe0a98
+        nop
+        .globl remod_exh_bar_hook
+remod_exh_bar_hook:
+        lui $1, 0x30
+        ori $3, $1, 0x1880              # 0xBBGGRR, 0x80 = 1.0
+        lui $1, %hi(cur_tint)
+        sw $3, %lo(cur_tint)($1)
+        lui $1, 0x10
+        j 0x12fdd0
+        sw $3, -0x1000($1)              # ReMOD's sprite colour word 0xff000
+        .globl remod_exh_bar_done
+remod_exh_bar_done:
+        lui $1, 0x80
+        ori $3, $1, 0x8080
+        lui $1, %hi(cur_tint)
+        sw $3, %lo(cur_tint)($1)
+        lui $1, 0x10
+        j 0xfc60c
+        sw $3, -0x1000($1)
         REMOD_ROW remod_row_b_hook, 0xfe1bc, 0xfe260
         ASSET_HOOK lift_hidden_hook,lift_hidden_call
         GSM_BODY lift_hidden_body,0x00041080,0x00441821,0x2059d8

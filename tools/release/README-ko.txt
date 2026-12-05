@@ -297,6 +297,11 @@ Player options (플레이어 옵션)
 
 - Gauge Auto Shift: 하드 게이지가 소진돼도 더 쉬운 게이지로 계속 플레이할 수 있습니다.
   RESULT에서 SELECT를 누르면 표시할 게이지 결과를 전환합니다.
+- SHIFT FLOOR: 시프트로 내려가는 가장 낮은 게이지(ASSIST EASY / EASY / NORMAL /
+  HARD. ASSIST EASY는 ReMOD 적용 시에만). 기본값은 ReMOD 있으면 ASSIST EASY,
+  없으면 EASY. 시작 게이지보다 높게 고르면 시프트하지 않습니다.
+- MODERN OPTION SCREEN: ON(기본값)이면 최신작 스타일 옵션 화면, OFF면 EMPRESS 본래
+  패널을 씁니다. 「옵션 화면」 참고.
 
 Game options (게임 옵션)
 ------------------------
@@ -370,9 +375,58 @@ DETAIL OPTION(옵션 화면에서 SELECT)을 사용할 수 있습니다. DETAIL 
 FAST/SLOW, F/S counters, Ghost)을 대체하며, ReMOD가 없으면 사용할 수 없습니다.
 일반 EMPRESS에서 ReMOD를 쓸 때와 다른 점:
 
-- EX-HARD CLEAR 폴더는 추가되지 않습니다. 램프와 기록은 그대로 동작합니다.
+- EX-HARD CLEAR 폴더는 FULL COMBO와 HARD CLEAR 사이에 있으며 추가곡도 들어갑니다.
+  EX-HARD로 클리어하면 노랑/빨강 점멸 램프, ASSIST EASY 클리어는 ASSIST CLEAR가 됩니다.
 - 판정 타이밍은 두 플레이어 공통입니다.
-- EX-HARD, ASSIST EASY, HAZARD에서는 Gauge Auto Shift가 동작하지 않습니다.
+- DETAIL OPTION에서는 턴테이블로 항목을 고르고 건반으로 값을 바꿉니다.
+  검은 건반은 위, 흰 건반은 아래로 이동하며 맨 위/맨 아래에서 멈춥니다.
+- Gauge Auto Shift는 EX-HARD, ASSIST EASY에서도 동작합니다. HAZARD에서는 동작하지 않습니다.
+
+옵션 화면
+---------
+
+선곡 화면에서 START를 누르면 최신작 스타일의 옵션 화면이 열립니다. 최신작처럼 왼쪽에
+TARGET SCORE(스코어 그래프 표시 대상) 목록, 오른쪽에 옵션 열이 나옵니다. TARGET SCORE는
+턴테이블로 스크롤하며 가운데 강조된 줄이 선택 중입니다. 건반으로 각 열을 바로 바꾸며 모든
+열은 순환합니다. 값은 게임 내 글자로 표시하고 한 화면 안에서 글자 크기를 맞춥니다.
+
+SP:
+- STYLE (OFF / RANDOM / R-RAN / S-RAN / MIRROR): 1키 다음, 2키 이전.
+- GAUGE (OFF / A-EASY / EASY / HARD / EX-HARD): 3키 다음, 4키 이전.
+- ASSIST (OFF / A-SCR / 5KEYS / A-SCR 5KEYS): 5키 다음, 6키 이전.
+- RANGE (OFF / SUDDEN+ / HIDDEN+ / SUDDEN+ HIDDEN+ / LIFT / LIFT SUDDEN+): 7키 다음.
+
+DP는 한 화면에 6열(STYLE L, STYLE R, GAUGE, ASSIST, FLIP, RANGE)이 나옵니다. 좌우 어느
+건반이든 1/2키로 그쪽 STYLE(1키 다음, 2키 이전), 3/4키로 게이지, 5키로 ASSIST, 6키로
+FLIP, 7키로 RANGE를 바꿉니다.
+
+현재 모드에서 고를 수 없는 값은 건너뛰고 어둡게 표시됩니다. R-RAN, A-EASY, EX-HARD, LIFT는
+ReMOD가 필요합니다. ReMOD가 있으면 SELECT로 이 화면과 DETAIL OPTION을 전환합니다
+(DETAIL OPTION 표시 중에는 게임 본래의 스코어 그래프 선택이 화면 아래에 나옵니다). 두
+사람이 모두 옵션 화면을 열었을 때(2 PLAYERS / BATTLE)는 각 플레이어의 패널 위치에 열을
+표시하고 스코어 그래프 선택은 게임 본래의 화면 아래 틀 그대로입니다. EMPRESS 본래 패널(HI-SPEED, BATTLE 등)은 표시되지
+않습니다. 쓰려면 MOD MENU의 MODERN OPTION SCREEN을 OFF로 하세요.
+
+폴더 내 정렬
+------------
+
+곡 목록 오른쪽 위에 현재 정렬이 표시되고, SELECT를 누르고 있으면 그 자리에 SORT MENU가 열립니다.
+누른 채로 2키나 4키로 다음 정렬, 6키로 이전 정렬로 바뀝니다
+(DualShock은 L1 / R1로 다음, L2 / R2로 이전). SELECT를 누를 때의 난이도 변경은 기존과 같습니다.
+
+- DEFAULT: 게임 본래의 순서.
+- MUSIC NAME: 알파벳순.
+- DIFFICULTY: 레벨 낮은 순.
+- VERSION: 수록 버전이 오래된 순.
+- MAX BPM: 곡 중 최대 BPM 낮은 순.
+- DIFFICULTY TYPE: BEGINNER, NORMAL, HYPER, ANOTHER, BLACK 순.
+- CLEAR LAMP: 미플레이, FAILED, ASSIST, EASY, CLEAR, HARD, EX-HARD, FULL COMBO 순.
+- SCORE RATE: EX 스코어율 높은 순. 미플레이는 마지막.
+- MISS COUNT: 미플레이가 먼저, 그다음 미스 많은 순.
+- MY BEST: 플레이 횟수 많은 순.
+
+같은 값이면 곡명순입니다. 고른 정렬은 SELECT를 놓을 때 launcher.cfg에 저장되어
+다음 실행 때도 유지됩니다.
 
 곡 목록
 -------

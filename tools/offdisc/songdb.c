@@ -103,10 +103,30 @@ static s32 vf_of(s32 id)
     if (id >= 3 && id <= 14) return VF_LEVEL + id - 3;
     if (id >= 15 && id <= 21) return VF_ALPHA + id - 15;
     if (id == 30) return VF_NOPLAY;
+    if (id == EXH_FOLDER && remod_state[1]) return VF_EXH;
     return -1;
 }
 
-static s32 one_list(s32 vf) { return (vf >= VF_LEVEL && vf < VF_ALPHA) || vf == VF_NOPLAY; }
+static s32 one_list(s32 vf) { return (vf >= VF_LEVEL && vf < VF_ALPHA) || vf == VF_NOPLAY || vf == VF_EXH; }
+
+/* ReMOD's EX-HARD list of EMPRESS songs for a context (four 0x400 slots below
+ * 0x100000, keyed by context at +0x3e8; native LIST layout), 0 = none */
+static u8 *exh_list(u8 *ctx)
+{
+    for (u32 i = 0; i < 4; i++) {
+        u8 *l = (u8 *)(unsigned long)(0xfb000u + i * 0x400u);
+        if (I32(l + 0x3e8) == (s32)(u32)(unsigned long)ctx) return l;
+        LOOP_PAD();
+    }
+    return 0;
+}
+static s32 vf_game_count(u8 *ctx, s32 vf, s32 id, s32 diff)
+{
+    u8 *l;
+    if (vf != VF_EXH) return g_count(ctx, id, diff);
+    l = exh_list(ctx);
+    return l ? I32(l + 4) : 0;
+}
 
 /* the game's own list behind a virtual folder (EMPRESS songs), 0 = none */
 static u8 *game_list(u8 *ctx, s32 vf, s32 d)
@@ -115,6 +135,7 @@ static u8 *game_list(u8 *ctx, s32 vf, s32 d)
     if (vf < VF_LEVEL) return 0;
     if (vf < VF_ALPHA) return ctx + 16000 + (vf - VF_LEVEL) * LIST;
     if (vf < VF_NOPLAY) return ctx + 28000 + (vf - VF_ALPHA) * 5000 + d * LIST;
+    if (vf == VF_EXH) return exh_list(ctx);
     return ctx + 88000;
 }
 
@@ -197,6 +218,7 @@ static s32 in_vf(pool_t *p, s32 k, s32 d, s32 vf, s32 diff, s32 dp, s32 mode)
         return lv == vf - VF_LEVEL + 1;
     }
     if (vf < VF_NOPLAY) return d == diff && alpha(rec[0]) == vf - VF_ALPHA;
+    if (vf == VF_EXH) { u8 *sv = slot_save(k, mode, d); return sv[0xf] >> 5 == 5 && (sv[0x1b] & 0x80); }
     return slot_save(k, mode, d)[0xb] >> 4 == 9;
 }
 
@@ -292,6 +314,10 @@ void fold_build(u8 *ctx)
                         p->cnt[VF_NOPLAY][0]++;
                         p->mask[VF_NOPLAY][0] &= lm[d];
                     }
+                    if (remod_state[1] && in_vf(p, k, d, VF_EXH, d, dp, mode)) {
+                        p->cnt[VF_EXH][0]++;
+                        p->mask[VF_EXH][0] &= lm[d];
+                    }
                 }
                 LOOP_PAD();
             }
@@ -328,7 +354,7 @@ s32 fold_count(u8 *ctx, s32 id, s32 diff)
     s32 vf = vf_of(id), n;
     if (vf < 0 || !p || !I32(ctx + 0x2072c)) return g_count(ctx, id, diff);
     n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
-    if (vf >= VF_LEVEL) n += g_count(ctx, id, diff);
+    if (vf >= VF_LEVEL) n += vf_game_count(ctx, vf, id, diff);
     if (!window_storage())return 0;
     return n > SONG_VIEW ? SONG_VIEW : n;
 }
@@ -400,6 +426,15 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
             s32 s = ctx[0x1f8 + i], ed = ctx[9 + i];
             if (s < FIRST && sdb.emp_fold[s] == vf && ed == sf_fallback_diff(emp_bits[s], d))
                 tally(ctx, s, ed, save_rec(s, smode, ed), riv, grade, lamp, rv);
+            LOOP_PAD();
+        }
+    }
+    if (vf == VF_EXH) {                               /* the game knows nothing of this folder */
+        u8 *l = exh_list(ctx);
+        for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
+        for (i = 0; l && i < I32(l + 4); i++) {
+            s32 s = l[0x1f8 + i], ed = l[9 + i];
+            if (s < FIRST) tally(ctx, s, ed, save_rec(s, smode, ed), riv, grade, lamp, rv);
             LOOP_PAD();
         }
     }
@@ -790,6 +825,7 @@ u32 spr_panel_artist(s32 id) {return panel_spr(id,3,0xb4);}
 static s32 shown(s32 id)
 {
     if (id == 2) return 0;
+    if (id == EXH_FOLDER) return remod_state[1] != 0;
     if ((u32)(id - FOLD0) < NFOLD) return sdb.fold_n[id - FOLD0] != 0;
     return 1;
 }
@@ -805,14 +841,14 @@ static s32 first_folder(void)
 s32 saved_folder(s32 id)
 {
     if (id == 0x2a) return id;
-    if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD) && shown(id)) return id;
+    if (((u32)id < 0x2c || (u32)(id - FOLD0) < NFOLD || id == EXH_FOLDER) && shown(id)) return id;
     return first_folder();
 }
 
 /* 0x18bcfc: the current folder's re-check; the game resets an invisible one to 0 -> the first menu folder */
 s32 vis_cur(u8 *save, s32 id, s32 mode, s32 x)
 {
-    if (id != 2 && ((u32)(id - FOLD0) < NFOLD ? shown(id) : vis_orig(save, id, mode, x))) return 1;
+    if (id != 2 && ((u32)(id - FOLD0) < NFOLD || id == EXH_FOLDER ? shown(id) : vis_orig(save, id, mode, x))) return 1;
     *(s32 *)(MS_STATE + 0x30) = first_folder();
     return 1;
 }
