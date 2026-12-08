@@ -41,3 +41,4 @@
 - ゲームのテクスチャを書き出したファイル（スプライトの画像・パレット）はリポジトリに置かないこと（作業用はスクラッチのみ）。
 - リポジトリは `* -text`（改行変換なし）で、ソースは LF。Windows で Python のテキストモード書き込み（`open(p,'w')`）をすると CRLF になるので、`newline=''` かバイナリで書くこと（`git ls-files --eol` で確認できる）。
 - 曲開始前の START 押下待ち（`quick_retry.c` の `qr_hold_ready`、`qr_play_call` から毎フレーム）: 曲決定後は phase（0x2ad534）3 = 曲名表示（64bit カウンタ gp-0x7638 = 0x2ad5b8 が 120 で phase 4 へ、0x1f2968）、4 = READY! 表示（60 フレームで演奏開始、0x1f2aa4）、5 = 演奏。演奏中の側（`qr_mask()`）の START（`0x724c8a+s*0x1c0` の 0x800）が押されている間は phase 3 のカウンタを 118 に留め、READY! を出さない（ユーザー指定。phase 4 で止めるのは誤り）。
+- CI（`.github/workflows/build.yml`）: macOS のテストは別ジョブ `tests-macos`（30 分で打ち切り）で、ビルド・リリースは待たない（ユーザー指定。GitHub の macOS ランナーが確保できず 15 分で失敗し、リリースが止まったため）。ビルドの前提は Ubuntu / Windows の `tests`。リリースは `v*` タグの push で作られる。

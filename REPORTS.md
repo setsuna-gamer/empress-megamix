@@ -301,3 +301,7 @@
 - 調査: 曲決定後の phase（0x2ad534）は 3（曲名表示、約 2 秒）→ 4（READY!、約 1 秒）→ 5（演奏）。0x1f2170（演奏の毎フレーム処理）内で 64bit カウンタ gp-0x7638（0x2ad5b8）が phase 3 では 120（0x1f2968）、phase 4 では 60（0x1f2aa4）に達すると次へ進む。
 - 実装: `quick_retry.c` の `qr_play_call`（0x1f2170 の呼び出しを既に包んでいる）から `qr_hold_ready()` を呼び、phase 3 で演奏中の側の START が押されていればカウンタを 118 に留める。離すと READY! → 約 1 秒で演奏開始。最初は phase 4（READY! 表示中）で止める実装にしたが、ユーザーの指摘で phase 3 に変更。
 - 確認: スクラッチの PCSX2 で phase 3 から START を押し続け、曲名表示のまま（ハイスピードの一覧が出た状態で）待機、離した直後に READY! が出て約 1 秒後に演奏開始、譜面・BGA も通常どおり。
+
+## 2026-12-08（続き 4）: macOS のテストが失敗してもリリースする
+- 経緯: タグ `v1.2-setsuna` の CI で macOS のテスト 2 本が「ランナーを確保できない」（GitHub の容量不足）で 15 分後に失敗し、builder / release が実行されなかった。再実行は権限不足で不可。
+- 変更: `.github/workflows/build.yml` の `tests` を Ubuntu / Windows だけにし、macOS は別ジョブ `tests-macos`（timeout 30 分）に分けて builder の `needs` から外した。macOS の結果は参考として残る。
