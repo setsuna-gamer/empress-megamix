@@ -411,6 +411,12 @@ SP:
 DPは1画面に6列（STYLE L、STYLE R、GAUGE、ASSIST、FLIP、RANGE）が並びます。左右どちらの
 鍵盤でも、1/2鍵でその側のSTYLE（1鍵で次、2鍵で前）、3/4鍵でゲージ、5鍵でASSIST、
 6鍵でFLIP、7鍵でRANGEを切り替えます。
+FLIPはOFF / FLIP / DOUBLE BATTLEを巡回します。DOUBLE BATTLEではSTYLE L/Rの下に横長の
+SYNCHRONIZED RANDOM（両側RANDOM＋MIRROR。両側のシャッフルが同じ）とSYMMETRIC RANDOM
+（両側RANDOM、2P側だけMIRROR。両側が左右対称）が加わります。この2つに入る・出るときは
+左右とも切り替わります。
+DOUBLE BATTLEでもTARGET SCOREを設定でき（EMPRESS本来のパネルでは出ません）、プレイ中も
+DOUBLEと同じくスコアグラフが表示されます。
 
 そのモードで選べない値は飛ばされ、暗く表示されます。R-RAN、A-EASY、EX-HARD、LIFTは
 ReMODが必要です。ReMODがある場合、SELECTでこの画面とDETAIL OPTIONを切り替えます

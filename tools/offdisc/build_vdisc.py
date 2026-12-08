@@ -41,7 +41,18 @@ WORDS = {0x192a40: (0x0c04c398, 0), # RANDOM: let native title intro play instea
          0x20f284: (0x24560011, 0x24560000),    # 文字の y 初期値 +0x11 -> 0
          0x20f288: (0x24420009, 0x2442fff8),    # ラベルの y 初期値 +9 -> -8
          0x20f298: (0x2442fffe, 0x2442fffd),    # 先頭の項目 -2 -> -3
-         0x20f4ec: (0x28420003, 0x28420004)}    # 行カウンタ < 3 -> < 4
+         0x20f4ec: (0x28420003, 0x28420004),    # 行カウンタ < 3 -> < 4
+         # オプションを開いたときのグラフ選択枠（0x7a97bc）: ネイティブはプレイスタイル 3/4 で出さない。
+         # DOUBLE BATTLE（3）でも TARGET SCORE と「セレクトボタンで切替」を出す（ユーザー指定）。4 は従来どおり
+         0x207b00: (0x2443fffd, 0x2443fffc),    # style-3 -> style-4
+         0x207b04: (0x2c610002, 0x2c610001),    # < 2 -> < 1（style == 4 だけ出さない）
+         # オプションを開く別の経路（0x20afa0〜、DOUBLE BATTLE のまま開いたとき）も同じ判定
+         0x20afc0: (0x2442fffd, 0x2442fffc),
+         0x20afc4: (0x2c410002, 0x2c410001),
+         # プレイ開始時のスコアグラフの対象（0x203810 → gp-0x75a8）: バトル（0x7a3294 != 0）なら 0 にして
+         # グラフを出さない。DOUBLE BATTLE でも出すためバトルの判定を飛ばす（2P BATTLE は後の人数の判定
+         # 0x206060 == 1 で従来どおり 0 になる）
+         0x203904: (0x10400003, 0x10000003)}    # beqz v0 -> b
 # The USB launcher has just rebooted the original IOPRP310 from an EE buffer
 # and restored USB. Avoid rebooting it again from mass: in FUN_0012f790.
 # Keep native service/client initialization and all seven original module loads.

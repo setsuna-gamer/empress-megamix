@@ -411,6 +411,13 @@ SP:
 DP uses one screen with six columns: STYLE L, STYLE R, GAUGE, ASSIST, FLIP and
 RANGE. On either keyboard, keys 1/2 change that side's STYLE (1 next,
 2 previous), keys 3/4 the gauge, key 5 ASSIST, key 6 FLIP and key 7 RANGE.
+FLIP cycles OFF / FLIP / DOUBLE BATTLE. In DOUBLE BATTLE two wide rows are
+added below STYLE L/R: SYNCHRONIZED RANDOM (both sides RANDOM + MIRROR, the
+same shuffle on both sides) and SYMMETRIC RANDOM (both sides RANDOM, MIRROR on
+the 2P side only, mirror-symmetric shuffles). Moving into or out of these rows
+sets both sides.
+TARGET SCORE can be set in DOUBLE BATTLE as well (the original panel hides it),
+and the score graph is shown during play as in DOUBLE.
 
 Values the current mode does not allow are skipped and shown dimmed. R-RAN,
 A-EASY, EX-HARD and LIFT need ReMOD. With ReMOD, SELECT switches between this

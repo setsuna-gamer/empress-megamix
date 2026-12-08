@@ -272,3 +272,26 @@
 - 実装: PLAYER OPTIONS に SHIFT FLOOR（ASSIST EASY / EASY / NORMAL / HARD）をプレイヤーごとに追加。`launcher.cfg` のキー `gasfloor1` / `gasfloor2`（既定 0 = ASSIST EASY は書き出さない）。ASSIST EASY は ReMOD ありのときだけ選べ、ReMOD なしでは EASY として扱う。開始ゲージより上を選ぶとシフトしない（下限 = 開始）。`gauge_shift.c` の `gsm_floor()` が `gsm_low` を決める。BATTLE 等で 1P の設定を共有するのは GAUGE AUTO SHIFT と同じ（0x205d50）。
 - ランチャーの所有キー一覧にも追加し、`ci/launcher-resources.json` を更新。ガイドの「EX-HARD・ASSIST EASY・HAZARD では働かない」を前回の修正に合わせて「HAZARD のみ」に訂正。
 - 確認: ビルドのみ（ユーザーの PCSX2 が起動中でスクラッチの PCSX2 を起動できなかったため、画面での確認は未実施）。
+
+## 2026-12-08: 新オプション画面の 2P 側の鍵盤
+- 不具合: 2P 側（SP の 2P サイド、2 人プレイの 2P、DP の右側）の鍵盤でオプションを操作すると挙動がおかしい。
+- 原因: 押下ビット `gp-0x7be8` の 2P 側を bit 23〜29 と思い込んでいた。ネイティブの鍵盤表（0x2826b0、各鍵盤の 1P/2P のビットを半語で持つ）と押下ビットの設定（0x1cc930、`&0x3fff`）から、2P 側は bit 7〜13。2P 側の鍵盤を新画面が拾えず、ネイティブの処理にそのまま渡っていた（旧パネルの割り当てで値が変わる）。
+- 修正（`option_modern.c` の `om_dispatch`）: パネルの鍵盤の組から受け持つビット（1P 側 0x7f / 2P 側 0x3f80）を決め、押した鍵盤の側で値を読むオプションの側とネイティブへ送るビットを決める。DP の配置は押した側（L/R）、ほかの列は左の値。押し続け判定も 14 ビットに。
+- 確認: ビルドのみ。画面での確認はユーザーが実施。
+
+## 2026-12-08（続き）: DP の FLIP 列・SYNCHRONIZED / SYMMETRIC RANDOM・起動時の ERRORS
+- 不具合: DP で FLIP（6 鍵）を切り替えると全部 OFF になる。原因はネイティブの 3 鍵が FLIP の次に DOUBLE BATTLE（スタイル 3）へ切り替え、別のオプションブロックを読むようになるため。新画面は元のブロックのまま判定して「1 周した」と誤認していた。押すたびにブロックを読み直し、FLIP 列を OFF / FLIP / DOUBLE BATTLE の 3 候補に（ユーザー指定）。
+- 追加: DOUBLE BATTLE だけ、STYLE L/R の下に横長の SYNCHRONIZED RANDOM（両乱両鏡）と SYMMETRIC RANDOM（両乱片鏡、2P 側 MIRROR）。ネイティブの巡回で両側 RANDOM＋MIRROR に到達できることを確認し、SYNC はそこへ送る、SYM はその後 1P 側の MIRROR を外す。この行に入る・出るときは左右とも切り替わる。
+- 修正: 2 人表示（縮小）で OFF の右などに隣の文字の白い縦線が見える。切り抜きを丸めた描画原点から計算。
+- 調査: 起動時の ERRORS と ReMOD 未適用。ランタイム更新直後の最初のキャッシュ作成で「container #N: cannot read」により失敗することがある（12/4 のログにも同じもの。既存の不安定さ）。作成に失敗すると ReMOD の適用もしない。次回の起動では正常に作成され、ReMOD も適用される。原因（読み込みの失敗）は未解決。
+- 確認: スクラッチの PCSX2 で FLIP 列の巡回（OFF → FLIP → DOUBLE BATTLE → OFF、ほかの値は保持）と、配置の SYM → SYNC → MIRROR → SYNC → SYM → OFF → (L だけ) RANDOM を確認。実際の譜面の並び（同じ／左右対称）はユーザーが確認。
+
+## 2026-12-08（続き 2）: DOUBLE BATTLE でも TARGET SCORE と詳細オプション切替の表示
+- 要望: DOUBLE BATTLE でも詳細オプション（DETAIL）へ移れるので画面下の「セレクトボタンで切替」を出す。TARGET SCORE も設定できるように。
+- 原因: オプションを開くときの処理（0x207ad0〜）がプレイスタイル 3/4（`style-3 < 2`）でグラフ選択枠のフラグ 0x7a97bc を 0 にしていた。描画（0x2092e0 → 0x20ee40）とターンテーブル入力（0x20e9cc）はこのフラグを見る。
+- 修正: `build_vdisc.py` の WORDS で 0x207b00 / 0x207b04 を `style-4 < 1` に（スタイル 4 だけ従来どおり出さない）。`reference-words.json` に元の値を登録。
+- 確認: スクラッチの PCSX2 で DOUBLE BATTLE のオプション画面に TARGET SCORE の一覧と切替の枠が出て、ターンテーブルでスクロール、SELECT で DETAIL との往復ができることを確認。
+- プレイ画面（ユーザー依頼で対応）: 当初 DOUBLE BATTLE ではスコアグラフが出なかった。原因は 2 つ。
+  - DOUBLE BATTLE のままオプションを開く経路（0x20afa0〜）にも同じスタイル 3/4 の除外があり、TARGET SCORE の選択が保存されなかった。0x20afc0 / 0x20afc4 も同様に書き換え。
+  - プレイ開始時の 0x203810 がグラフの対象（prefs `*(0x7945e0)+4`）を gp-0x75a8 へ写す際、バトルフラグ 0x7a3294 が立っていると 0 にする。0x203904 の `beqz` を `b` にしてバトルの判定を飛ばす。2P BATTLE は直後の人数の判定（0x206060 == 1）で従来どおり 0。描画（0x1fb950）は gp-0x75a8 と側のマスク（DOUBLE BATTLE は 2）を見るだけで、DOUBLE と同じ右側の枠に出る。
+- 確認: スクラッチの PCSX2 で 1 PLAYER DOUBLE BATTLE を開始し、オプションで PACEMAKER AAA を選んでプレイ → 右側に SCORE DATA（YOU / PACE / グラフ）が DOUBLE と同じく表示、曲の最後まで流してリザルトまで正常。

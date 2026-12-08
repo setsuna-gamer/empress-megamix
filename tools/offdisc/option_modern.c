@@ -14,8 +14,8 @@
  * 2 人とも開いているとき（2 PLAYERS / BATTLE）はゲーム本来のグラフ選択枠（画面下）。
  * DP の配置(左/右): ネイティブは片側の鍵盤で左右とも同じ値にするので、反対側を押下の前後で戻す。
  *
- * パネル i (0/1) の状態: 0x7a97d8+4i (4=開)、鍵盤の組 0x7a97f0+4i (bit0=1P 側 bit0-6,
- * bit1=2P 側 bit23-29)、枠オブジェクト 0x7a9808+0x90i (+8 x, +0xa y)。
+ * パネル i (0/1) の状態: 0x7a97d8+4i (4=開)、鍵盤の組 0x7a97f0+4i (bit0=1P 側、bit1=2P 側)。
+ * 押下ビットは 1P 側の鍵盤 k が bit k、2P 側が bit 7+k（ネイティブの表 0x2826b0 の上位半語、1cc930 で &0x3fff）、枠オブジェクト 0x7a9808+0x90i (+8 x, +0xa y)。
  * 押下ビット（その フレームに押された鍵盤）は gp-0x7be8（get 0x130950 / set 0x130940）。 */
 #define OM_KINDS 5     /* 0=配置 1=ゲージ 2=アシスト 3=表示エリア 4=FLIP */
 #define OM_COLS 6      /* 1 画面の最大列数（DP） */
@@ -53,6 +53,8 @@ struct om_piece {u8 spr,x0,w,flags;};
 #define OMP_SUDP {0x24,12,89,0}
 #define OMP_HIDP {0x1f,16,82,0}
 #define OMP_FLIPW {0x1c,37,38,0}
+#define OMP_DOUBLE {0x07,73,74,0}   /* "DOUBLE"（0x1290007） */
+#define OMP_BATTLE {0x19,20,70,0}   /* "BATTLE"（0x1290019） */
 struct om_word {u8 n,n2;struct om_piece p[6];};  /* n2 != 0 なら p[n..n+n2) を 2 段目に描く */
 static const struct om_word om_words[OM_KINDS][OM_MAXV]={
     {{3,0,{OMP_O,OMP_F,OMP_F}},{1,0,{OMP_RANDOM}},{2,0,{OMP_R,OMP_RAN}},{1,0,{OMP_SRAN}},{1,0,{OMP_MIRROR}}},
@@ -61,9 +63,9 @@ static const struct om_word om_words[OM_KINDS][OM_MAXV]={
     {{3,0,{OMP_O,OMP_F,OMP_F}},{1,0,{OMP_ASCR}},{1,0,{OMP_5KEYS}},{1,1,{OMP_ASCR,OMP_5KEYS}}},
     {{3,0,{OMP_O,OMP_F,OMP_F}},{1,0,{OMP_SUDP}},{1,0,{OMP_HIDP}},{1,1,{OMP_SUDP,OMP_HIDP}},
      {4,0,{OMP_L,OMP_I,OMP_F,OMP_T}},{4,1,{OMP_L,OMP_I,OMP_F,OMP_T,OMP_SUDP}}},
-    {{3,0,{OMP_O,OMP_F,OMP_F}},{1,0,{OMP_FLIPW}}},
+    {{3,0,{OMP_O,OMP_F,OMP_F}},{1,0,{OMP_FLIPW}},{1,1,{OMP_DOUBLE,OMP_BATTLE}}},
 };
-static const u8 om_count[OM_KINDS]={5,5,4,6,2};
+static const u8 om_count[OM_KINDS]={5,5,4,6,3};
 /* 種類 -> ネイティブ鍵盤（0 起点）: RANDOM=2, ゲージ=4, アシスト=6, SUDDEN/HIDDEN=5, DP FLIP=3 */
 static const u8 om_native_key[OM_KINDS]={1,3,5,4,2};
 static const u32 om_kind_colour[OM_KINDS]={0x402810,0x104018,0x301038,0x102848,0x383010};
@@ -84,7 +86,7 @@ struct om_panel {
     u8 mode;          /* 0=新画面 2=DETAIL（旧パネルは出さない） */
     u8 open;
     u8 col; s8 dir;
-    u8 held;          /* 前の フレームに押されていた鍵盤（押し続けで何度も動かさない） */
+    u16 held;         /* 前の フレームに押されていた鍵盤（1P 側 bit0-6、2P 側 bit7-13。押し続けで何度も動かさない） */
     u16 dead[OM_KINDS]; /* その場で到達できなかった値（bit） */
     u32 style;
     u32 snap[14];     /* 押下前の値（1 周して戻ったかの判定用） */
@@ -101,14 +103,43 @@ static u8 om_dp_detail;  /* DP: 前回揃えた DETAIL 状態 */
 static u32 *om_block(u32 side){return (u32 *)(nm_options(nm_preferences(),nm_style())+side*0x38);}
 /* 選曲画面では fs_dp() が使えないのでプレイスタイルで判定（2=DOUBLE 3=DOUBLE BATTLE） */
 static u32 om_is_dp(void){u32 s=nm_style();return s==2||s==3;}
+#define OM_STYLE() nm_style()
 #endif
+#ifndef OM_STYLE
+#define OM_STYLE() 2u
+#endif
+/* DOUBLE BATTLE だけの配置（STYLE L / R をまたぐ横長の行。最新作と同じ）:
+ *   SYNCHRONIZED RANDOM = 両側 RANDOM＋両側 MIRROR（両乱両鏡。両側のシャッフルが同じ）
+ *   SYMMETRIC RANDOM    = 両側 RANDOM＋片側（2P 側）だけ MIRROR（両乱片鏡。両側が左右対称）
+ * ネイティブの配置の巡回は DOUBLE BATTLE で RANDOM＋MIRROR（両側同じ）を通るので、SYNCHRONIZED は
+ * そこへ送るだけ。SYMMETRIC はそこから 1P 側の MIRROR（+8）だけを外す。 */
+#define OM_SYNC 5u
+#define OM_SYM 6u
+#ifndef MOD_MENU_TEST
+static u32 om_combo(void)
+{
+    if(OM_STYLE()!=3)return OM_NONE;
+    const u32 *l=om_block(0),*r=om_block(1);
+    if(l[1]!=1||r[1]!=1)return OM_NONE;
+    if(l[2]&&r[2])return OM_SYNC;
+    if(!l[2]&&r[2])return OM_SYM;
+    return OM_NONE;
+}
+#else
+#define om_combo() OM_NONE
+#endif
+/* 種類ごとの候補の数（DOUBLE BATTLE の配置は SYNCHRONIZED / SYMMETRIC の 2 つが増える） */
+static u32 om_nv(u32 kind){return kind==0&&OM_STYLE()==3?7u:om_count[kind];}
 
 /* 現在値を種類ごとの候補番号に変換（候補外の組み合わせは OM_NONE）。 */
 static u32 om_decode(const u32 *o,u32 col)
 {
-    if(col==4)return o[12]==0?0:o[12]==1?1:OM_NONE;   /* +0x30 DP FLIP */
+    /* DP の FLIP 列: OFF / FLIP（+0x30）/ DOUBLE BATTLE（プレイスタイル 3）。ネイティブの 3 鍵はこの順に
+       巡回する（DOUBLE BATTLE は 0x20e690 がスタイルを切り替え、ブロックも DOUBLE BATTLE 用に変わる）。
+       DOUBLE BATTLE 中の FLIP は候補に入れない（通過するだけ）。 */
+    if(col==4){if(OM_STYLE()==3)return o[12]?OM_NONE:2;return o[12]==0?0:o[12]==1?1:OM_NONE;}
     u32 f=((const u8 *)o)[0x37];
-    if(col==0){u32 r=o[1],m=o[2];
+    if(col==0){u32 r=o[1],m=o[2],c=om_combo();if(c!=OM_NONE)return c;
         if(r==5)return m?OM_NONE:2;if(r==3||r==4)return m?OM_NONE:3;if(r==1||r==2)return m?OM_NONE:1;return m?4:0;}
     if(col==1){u32 e=o[5],h=o[6];
         if(h)return (h==3||(f&2))?4:3;if(e)return (e==2||(f&1))?1:2;return 0;}
@@ -131,7 +162,7 @@ static u32 om_snap_same(const struct om_panel *p,const u32 *o)
 /* 次に狙う候補（到達不能とわかったものは飛ばす）。全滅なら現在値。 */
 static u32 om_step(const struct om_panel *p,u32 col,u32 from,s32 dir)
 {
-    u32 n=om_count[col],v=from<n?from:0;
+    u32 n=om_nv(col),v=from<n?from:0;
     for(u32 i=0;i<n;i++){LOOP_PAD();v=(v+n+(u32)dir)%n;if(!(p->dead[col]&(1u<<v))||v==from)return v;}
     return from;
 }
@@ -141,7 +172,7 @@ static u32 om_step(const struct om_panel *p,u32 col,u32 from,s32 dir)
 void om_dispatch(u8 *st,u32 panel,u32 mask,u32 fn)
 {
     void (*native)(u8 *,u32,u32)=(void (*)(u8 *,u32,u32))(unsigned long)fn;
-    u32 i=panel&1,half=(mask&1)?0:1,shift=half?23:0,side=half;
+    u32 i=panel&1;
     struct om_panel *p=&om[i];
     u32 style=nm_style();
     if(!p->open||p->style!=style){p->open=1;p->style=style;for(u32 c=0;c<OM_KINDS;c++){LOOP_PAD();p->dead[c]=0;}}
@@ -161,38 +192,50 @@ void om_dispatch(u8 *st,u32 panel,u32 mask,u32 fn)
     mp->mode=(remod_state[1]&&OM_DETAIL(i))?2:0;
     if(mp->mode){native(st,panel,mask);return;}
 
-    u32 saved=OM_PRESS_GET(),keys=(saved>>shift)&0x7f,out=saved&~(0x7fu<<shift);
-    u32 *o=om_block(side);
+    /* このパネルが受け持つ鍵盤（1P 側 bit0-6 / 2P 側 bit7-13） */
+    u32 mine=((mask&1)?0x7fu:0)|((mask&2)?0x3f80u:0);
+    u32 saved=OM_PRESS_GET(),keys=saved&mine,out=saved&~mine;
     /* この フレーム本来の処理（この側の鍵盤は渡さない） */
     OM_PRESS_SET(out);
     native(st,panel,mask);
-    {u32 down=keys&~p->held;p->held=(u8)keys;keys=down;}  /* 押した瞬間だけ（押下ビットは押している間立つことがある） */
+    {u32 down=keys&~p->held;p->held=(u16)keys;keys=down;}  /* 押した瞬間だけ（押下ビットは押している間立つことがある） */
     if(keys){
         /* 1 回の押下で画面上の候補を 1 つだけ動かす。ネイティブの切り替えは候補に無い値も通るので、
            目的の候補に着くまでネイティブの鍵盤処理を同じ フレーム内で繰り返し呼ぶ（途中の値は描かれない）。
            押下ビットはこの側の 1 鍵だけにして、他の入力を重ねて処理しない。 */
-        u32 k=0,kind;s32 dir;while(!(keys&(1u<<k))){LOOP_PAD();k++;}
+        u32 b=0,kind;s32 dir;while(!(keys&(1u<<b))){LOOP_PAD();b++;}
+        u32 deck=b>=7,k=b-deck*7,shift=deck*7;   /* 押した鍵盤の側（0=1P 側 1=2P 側）と番号 */
         om_key_map(dp,k,&kind,&dir);
+        /* 値を読むオプションの側: SP はその側、DP は配置だけ押した側（L/R）でほかは左（画面の列と同じ） */
+        u32 side=dp?(kind==0?deck:0):deck,*o=om_block(side);
         u32 cur=om_decode(o,kind);
         p->col=(u8)kind;p->dir=(s8)dir;
         u32 start=cur==OM_NONE?0:cur,target=om_step(p,kind,start,dir);
-        if(cur==OM_NONE)target=dir>0?0:om_count[kind]-1;
+        if(cur==OM_NONE)target=dir>0?0:om_nv(kind)-1;
         for(u32 w=0;w<14;w++){LOOP_PAD();p->snap[w]=o[w];}
         /* DP の配置: ネイティブは片側の鍵盤で左右とも同じ値にするので、反対側（+4 RANDOM, +8 MIRROR）を戻す */
-        u32 *other=om_block(side^1),keep1=other[1],keep2=other[2],guard=dp&&kind==0;
-        for(u32 n=0;n<24&&cur!=target;n++){LOOP_PAD();
+        /* DOUBLE BATTLE の SYNCHRONIZED / SYMMETRIC は左右をまとめて変えるので、それに入る・出るときは戻さない */
+        u32 *other=om_block(side^1),keep1=other[1],keep2=other[2],guard=dp&&kind==0&&start<OM_SYNC&&target<OM_SYNC;
+        u32 goal=target==OM_SYM?OM_SYNC:target;   /* SYMMETRIC は SYNCHRONIZED まで送ってから片側の MIRROR を外す */
+        /* DP の 3 鍵（FLIP 列）は DOUBLE ⇔ DOUBLE BATTLE も切り替え、オプションのブロックがスタイルごとに
+           変わるので、毎回いまのスタイルのブロックを読み直す。1 周の判定はスタイルが元のときだけ。 */
+        for(u32 n=0;n<24&&cur!=goal;n++){LOOP_PAD();
             OM_PRESS_SET(1u<<(om_native_key[kind]+shift));
             native(st,panel,mask);
             if(guard){other[1]=keep1;other[2]=keep2;}
+            o=om_block(side);
             cur=om_decode(o,kind);
-            if(cur!=target&&om_snap_same(p,o)){
+            if(cur!=goal&&nm_style()==style&&om_snap_same(p,o)){
                 /* 1 周して戻った: その候補はこの状態では選べない */
                 p->dead[kind]|=(u16)(1u<<target);
+                if(target==OM_SYM)p->dead[kind]|=(u16)(1u<<OM_SYNC);
                 u32 t=om_step(p,kind,target,dir);
                 if(t==start||t==target)break;
-                target=t;
+                target=t;goal=target==OM_SYM?OM_SYNC:target;
+                guard=dp&&kind==0&&start<OM_SYNC&&target<OM_SYNC;
             }
         }
+        if(target==OM_SYM&&cur==OM_SYNC)om_block(0)[2]=0;
     }
     OM_PRESS_SET(saved);
 }
@@ -215,14 +258,16 @@ static void om_pieces(const struct om_piece *p,u32 n,s32 x,s32 y,s32 sc,u32 alph
     s32 cx=x*100;   /* 1/100 px 単位で進める */
     for(u32 i=0;i<n;i++){LOOP_PAD();
         if(i&&!(p[i].flags&OM_P_TIGHT))cx+=sc;
-        /* 切り抜きは文字の内側に収める（左端は切り上げ、右端は切り捨て）。切り上げで 1px はみ出すと
-           隣の文字（FLIP の L、RAN の N など）の縦線が見える */
-        s32 px=(cx+99)/100,pw=(cx+p[i].w*sc)/100-px,ph=((OM_TEXT_Y1-OM_TEXT_Y0)*sc+99)/100;
-        short clip[4]={(short)px,(short)y,(short)pw,(short)ph};
+        /* 切り抜きは実際に描く位置（整数に丸めた原点）から求め、文字の内側に収める（左端は切り上げ、
+           右端は切り捨て）。cx から求めると原点の丸めの分だけずれ、縮小時（2 人表示など）に隣の文字
+           （OFF の右、FLIP の L、RAN の N など）の縦線が 1px 見える */
+        s32 a0=p[i].x0*sc,a1=(p[i].x0+p[i].w)*sc,gx,l,r;
+        if(p[i].flags&OM_P_FLIP){gx=(cx+a1)/100;l=gx-a1/100;r=gx-(a0+99)/100;}  /* 反転: 原点から左へ伸びる */
+        else {gx=(cx-a0)/100;l=gx+(a0+99)/100;r=gx+a1/100;}
+        s32 ph=((OM_TEXT_Y1-OM_TEXT_Y0)*sc+99)/100;
+        short clip[4]={(short)l,(short)y,(short)(r-l),(short)ph};
         s32 sy=y-OM_TEXT_Y0*sc/100;
-        if(p[i].flags&OM_P_FLIP)  /* 負の拡大率で左右反転（原点の右側が左へ伸びる） */
-            fs_native_glyph(0x1290000u|p[i].spr,(cx+(p[i].x0+p[i].w)*sc)/100,sy,-sc,sc,0,0,alpha,0,2,clip,0);
-        else fs_native_glyph(0x1290000u|p[i].spr,(cx-p[i].x0*sc)/100,sy,sc,sc,0,0,alpha,0,2,clip,0);
+        fs_native_glyph(0x1290000u|p[i].spr,gx,sy,(p[i].flags&OM_P_FLIP)?-sc:sc,sc,0,0,alpha,0,2,clip,0);  /* 負の拡大率で左右反転 */
         cx+=p[i].w*sc;
     }
 }
@@ -301,9 +346,11 @@ static s32 om_lamp(void){return 50+om_sin(om_tick(),50);}
 /* 列を並べて描く。x0,y0 = 列の領域の左上、w = 領域の幅。 */
 static void om_draw_cols(const struct om_col *cols,u32 n,s32 x0,s32 y0,s32 w,s32 panel)
 {
-    const s32 gap=3,rh=OM_RH,top=y0+OM_TOP,cw=(w-6-(s32)(n-1)*gap)/(s32)n,sc=om_fit_scale(cols,n,cw-4);
+    /* 行の高さ: 値の並ぶ高さ（OM_LIST）を最多の候補数で割る（DOUBLE BATTLE の配置は 7 行） */
+    u32 rows=OM_MAXV;for(u32 c=0;c<n;c++){LOOP_PAD();u32 v=om_nv(cols[c].kind);if(v>rows)rows=v;}
+    const s32 gap=3,rh=OM_LIST/(s32)rows,top=y0+OM_TOP,cw=(w-6-(s32)(n-1)*gap)/(s32)n,sc=om_fit_scale(cols,n,cw-4);
     for(u32 c=0;c<n;c++){LOOP_PAD();
-        const struct om_col *col=&cols[c];u32 kind=col->kind,nv=om_count[kind];
+        const struct om_col *col=&cols[c];u32 kind=col->kind,nv=om_nv(kind);
         const struct om_panel *p=&om[panel>=0?(u32)panel:col->side];  /* 到達不能の記録はパネル単位 */
         s32 x=x0+3+(s32)c*(cw+gap);
         const u32 *o=om_block(col->side);u32 cur=om_decode(o,kind);
@@ -313,6 +360,19 @@ static void om_draw_cols(const struct om_col *cols,u32 n,s32 x0,s32 y0,s32 w,s32
         om_text(title,1,x,y0+8,cw,100);
         for(u32 v=0;v<nv;v++){LOOP_PAD();
             s32 yy=top+(s32)v*rh;u32 on=v==cur,dead=(p->dead[kind]>>v)&1;
+            if(kind==0&&v>=OM_SYNC){
+                /* SYNCHRONIZED / SYMMETRIC: STYLE L の列から R の列までの横長の行を 1 つだけ（L の列で描く）。
+                 * ゲームの文字画像に Z が無いので、文字はフォント（見出しと同じ）で描く */
+                if(col->side)continue;
+                s32 ww=cw*2+gap;
+                if(on)fs_native_glyph(0x1290026u,x+2,yy,(ww-4)*100/106,(rh-4)*100/20,0,0,om_lamp(),100,2,0,0);
+                om_text(v==OM_SYNC?"SYNCHRONIZED RANDOM":"SYMMETRIC RANDOM",0,x+2,yy+(rh-4)/2-5,ww-4,dead&&!on?40:100);
+                short wcell[4]={(short)(x+2),(short)yy,(short)(ww-4),(short)(rh-4)};
+                menu_native_rect(wcell,0x000000,103,3);
+                short wedge[4]={(short)(x+1),(short)(yy-1),(short)(ww-2),(short)(rh-2)};
+                menu_native_rect(wedge,0x585860,102,3);
+                continue;
+            }
             /* 選択中はネイティブのパネルと同じオレンジのスプライトを文字の手前に加算で重ねる
              * （白文字はそのまま、文字画像の黒い地はオレンジになる）。同じ段では先に描いたものが手前。
              * 0x12fdd0 は第 8・第 9 引数（t3 と stack+0）の和が 100 を超えると加算になる

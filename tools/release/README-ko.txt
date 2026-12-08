@@ -399,6 +399,12 @@ SP:
 DP는 한 화면에 6열(STYLE L, STYLE R, GAUGE, ASSIST, FLIP, RANGE)이 나옵니다. 좌우 어느
 건반이든 1/2키로 그쪽 STYLE(1키 다음, 2키 이전), 3/4키로 게이지, 5키로 ASSIST, 6키로
 FLIP, 7키로 RANGE를 바꿉니다.
+FLIP은 OFF / FLIP / DOUBLE BATTLE을 순환합니다. DOUBLE BATTLE에서는 STYLE L/R 아래에
+가로로 긴 SYNCHRONIZED RANDOM(양쪽 RANDOM+MIRROR, 양쪽 셔플이 같음)과 SYMMETRIC RANDOM
+(양쪽 RANDOM, 2P 쪽만 MIRROR, 양쪽이 좌우 대칭)이 추가됩니다. 이 두 항목으로 들어가거나
+나올 때는 좌우가 함께 바뀝니다.
+DOUBLE BATTLE에서도 TARGET SCORE를 설정할 수 있고(EMPRESS 본래 패널에서는 나오지 않음), 플레이 중에도
+DOUBLE과 같이 스코어 그래프가 표시됩니다.
 
 현재 모드에서 고를 수 없는 값은 건너뛰고 어둡게 표시됩니다. R-RAN, A-EASY, EX-HARD, LIFT는
 ReMOD가 필요합니다. ReMOD가 있으면 SELECT로 이 화면과 DETAIL OPTION을 전환합니다
