@@ -121,9 +121,30 @@ static void qr_retry_input(void)
         LOOP_PAD();
     }
 }
+/* Hold the song start while START is held on a playing side (hi-speed /
+ * SUDDEN+ adjustment before the song). Phase 3 counts the 64-bit gp-0x7638
+ * (0x2ad5b8) up to 120 frames and then enters phase 4, which shows MUSIC START
+ * for 60 frames before the music begins (0x1f2968 / 0x1f2aa4). Keep phase 3
+ * below 120 while START is held, so MUSIC START appears only after release. */
+#ifndef QUICK_RETRY_TEST
+#define QR_READY_COUNT (*(volatile u32 *)(unsigned long)0x2ad5b8)
+#else
+static u32 qr_ready_count;
+#define QR_READY_COUNT qr_ready_count
+#endif
+#define QR_READY_HOLD 118u
+static void qr_hold_ready(void)
+{
+    if(qr_phase()!=3)return;
+    u32 mask=qr_mask(),held=0;
+    if(!mask)mask=3;
+    for(u32 s=0;s<2;s++){if(mask&(1u<<s))held|=qr_raw(s)&QR_START;LOOP_PAD();}
+    if(held && QR_READY_COUNT>QR_READY_HOLD)QR_READY_COUNT=QR_READY_HOLD;
+}
 unsigned long long qr_play_call(FS_ARGS)
 {
     qr_retry_input();
+    qr_hold_ready();
     unsigned long long result=qr_play_native(FS_PASS);
     if(result || qr_kind()!=4){qr.window=qr.armed=qr.queued=0;}
     return result;

@@ -469,6 +469,9 @@ selectable, can't be mixed. When nothing else can be mixed with 1P's difficulty,
 the cursors are linked: either player's SELECT moves both. RANDOM SELECT in
 STANDARD uses 1P's difficulty for both.
 
+While START is held on the song title screen before a song (adjusting HI-SPEED
+or SUDDEN+), READY! and the song wait until START is released.
+
 Retry and RANDOM retention
 --------------------------
 

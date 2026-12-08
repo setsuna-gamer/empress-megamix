@@ -464,6 +464,9 @@ BGMやキー音が異なる難易度、譜面がない難易度、選択でき�
 どちらのSELECTでも2人の難易度が一緒に動きます。
 STANDARDのRANDOM SELECTでは、2人とも1Pの難易度になります。
 
+曲の開始前（曲名の表示中）にSTARTを押している間（HI-SPEEDやSUDDEN+の調整中）は、
+STARTを離すまでREADY!の表示と曲の開始を待ちます。
+
 ## リトライとRANDOM配置の維持
 
 Quick RetryがONのとき、終了時のフェード中またはSTAGE FAILEDの演出中に押します。

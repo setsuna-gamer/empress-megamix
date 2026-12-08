@@ -452,6 +452,9 @@ BGM이나 키음이 다른 난이도, 채보가 없거나 선택할 수 없는 �
 어느 쪽 SELECT로도 두 플레이어의 난이도가 함께 바뀝니다.
 STANDARD의 RANDOM SELECT에서는 두 플레이어 모두 1P의 난이도가 됩니다.
 
+곡 시작 전(곡명 표시 중)에 START를 누르고 있는 동안(HI-SPEED나 SUDDEN+ 조정 중)에는
+START를 뗄 때까지 READY! 표시와 곡 시작을 기다립니다.
+
 ## 재시도와 RANDOM 배치 유지
 
 Quick Retry가 켜져 있으면 종료 페이드 또는 STAGE FAILED 연출 중에 누르세요.
