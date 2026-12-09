@@ -41,3 +41,98 @@ unsigned long long fhs_gn_text(FS_ARGS,unsigned long long ninth,unsigned long lo
 unsigned long long fhs_label_text(FS_ARGS,unsigned long long ninth,unsigned long long unused){(void)unused;return fs_native_small_text(FS_PASS,ninth);}
 static u32 fh_wait_field(void){return 0;}
 unsigned long long fhs_bar_index(FS_ARGS){return fhs_index_body(FS_PASS);}
+/* FHS adjustment target for ReMOD FLOATING HI-SPEED. With SUDDEN+/HIDDEN+
+ * shown, START+turntable natively moves the cover; with ReMOD LIFT and no
+ * cover it moves the lift. ReMOD then keeps the green number by changing the
+ * hi-speed. SELECT during play switches that side to green-number mode:
+ * START+turntable then changes ReMOD's hi-speed (cover and lift stay), with the
+ * same step and repeat ReMOD uses when nothing else is adjustable. ReMOD state
+ * per side: 0xf7f00 FHS on, 0xf7f08 hi-speed, 0xf7fc0 LIFT setup active,
+ * 0xfa1f0 LIFT on, 0xfa7f0 LIFT height. */
+#ifndef FHS_TARGET_TEST
+#define fht_word(a) (*(volatile s32 *)(unsigned long)(a))
+#define fht_byte(a) (*(volatile u8 *)(unsigned long)(a))
+#define fht_half(a) (*(volatile short *)(unsigned long)(a))
+#define fht_tt_down_native(s) (((u32 (*)(u32))0x1306d0)(s))
+#define fht_tt_up_native(s) (((u32 (*)(u32))0x130710)(s))
+#define fht_apply(s) (((void (*)(u32))0xf4508)(s))
+#endif
+#define FHT_GP 0x2b4bf0u
+#define fht_on(s) (fht_word(0xf7f00+4*(s))!=0)
+#define fht_hs(s) fht_word(0xf7f08+4*(s))
+#define fht_lift_adjust(s) (fht_word(0xf7fc0+4*(s))!=0)
+#define fht_lift_on(s) (fht_word(0xfa1f0+4*(s))!=0)
+#define fht_lift(s) fht_word(0xfa7f0+4*(s))
+#define fht_cover(s) (fht_byte(FHT_GP-0x768c+(s))!=0)
+#define fht_cover_y(s) fht_half(FHT_GP-0x7690+2*(s))
+#define fht_start(s) (fht_byte(FHT_GP-0x76a8+(s))!=0)
+/* native cover options per side: +0 HIDDEN type, +4 SUDDEN type (2 = "+") */
+#define fht_hidden_plus(s) (fht_word(0x7a32ac+(s)*0x2c)==2)
+#define fht_pad(s) (*(volatile u16 *)(unsigned long)(0x724c8a+(s)*0x1c0))
+#define FHT_SELECT 0x100u
+#define FHT_LANE 320
+#define FHT_TOP 16
+static struct {u32 green,select,count[2];} fht;
+static u32 fht_active(u32 s)
+{
+    return remod_state[1] && fht_on(s) && (fht_cover(s) || fht_lift_on(s));
+}
+/* Green-number mode and START held: the native cover adjustment and ReMOD's
+ * LIFT adjustment see no turntable movement. */
+static u32 fht_hold(u32 s)
+{
+    return (fht.green&(1u<<s)) && fht_active(s) && fht_start(s) && !fht_lift_adjust(s);
+}
+u32 fht_tt_down(u32 s){return fht_hold(s)?0:fht_tt_down_native(s);}
+u32 fht_tt_up(u32 s){return fht_hold(s)?0:fht_tt_up_native(s);}
+/* Called once per play frame before the native update. */
+static void fht_frame(u32 phase)
+{
+    if(phase<3 || phase>5){fht.count[0]=fht.count[1]=0;return;}
+    u32 dp=fs_dp()!=0;
+    for(u32 s=0;s<2;s++){
+        u32 bit=1u<<s,sel=fht_pad(s)&FHT_SELECT,edge=sel && !(fht.select&bit);
+        fht.select=(fht.select&~bit)|(sel?bit:0);
+        if(!fht_active(s)){fht.count[s]=0;LOOP_PAD();continue;}
+        if(edge){fht.green^=dp?3u:bit;}
+        if(!fht_hold(s)){fht.count[s]=0;LOOP_PAD();continue;}
+        s32 d=(s32)fht_tt_up_native(s)-(s32)fht_tt_down_native(s);
+        if(!d){fht.count[s]=0;LOOP_PAD();continue;}
+        u32 n=++fht.count[s];
+        if(n>=0x18 && (n&7)!=1){LOOP_PAD();continue;}
+        s32 hs=fht_hs(s)+d*10;
+        if(hs<500)hs=500;if(hs>10000)hs=10000;
+        fht_hs(s)=hs;if(dp)fht_hs(s^1)=hs;
+        fht_apply(s);if(dp)fht_apply(s^1);
+        LOOP_PAD();
+    }
+}
+/* Mode label on the adjusted cover while START is held (lane y 0..320 from
+ * the lane top; ReMOD draws the white/green numbers at the cover's edge, so
+ * the label sits on the far side of those numbers). */
+static void fht_draw(void)
+{
+    u32 hud=fs_word(0x2ad5e8),phase=fs_phase();
+    if(!hud || phase<3 || phase>5 || !fs_font_ready())return;
+    for(u32 s=0;s<2;s++){
+        if(!fht_active(s) || !fht_start(s)){LOOP_PAD();continue;}
+        u32 green=(fht.green&(1u<<s))!=0;
+        s32 y,lift=fht_lift(s),bottom=FHT_LANE-lift;u32 step=10;
+        const char *t;
+        /* SUDDEN+: above the numbers; a thin cover gets the small font, kept
+         * below the first visible lane line (about y=16). */
+        if(fht_cover(s) && !fht_hidden_plus(s)){
+            y=fht_cover_y(s)-38;
+            if(y<FHT_TOP){step=7;y=fht_cover_y(s)-33;if(y<FHT_TOP)y=FHT_TOP;}
+            t="SHUTTER";
+        }
+        else if(fht_cover(s)){y=fht_cover_y(s)+20;if(y>bottom-12)y=bottom-12;t="SHUTTER";}
+        else {y=bottom+20;t="LIFT";}
+        if(green)t="GREEN";
+        char text[16]="TT: ";s32 n=4;
+        while(*t && n<15){text[n++]=*t++;LOOP_PAD();}text[n]=0;
+        s32 x=(s32)fs_word(hud+0x104+s*4)+97-n*(s32)step/2;
+        fs_text_sized(text,green?1:4,x,y,100,step,0,2,0,0);
+        LOOP_PAD();
+    }
+}

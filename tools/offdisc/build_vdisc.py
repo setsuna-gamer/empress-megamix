@@ -378,6 +378,9 @@ HOOKS[0x2059d4]=(0x00441821,None,None)
 #1FF2E8 positions the red fake-key flashes below the judge line. Keep native.
 # It is not a main explosion/spark producer and must NOT follow LIFT.
 HOOKS[0x1fc464]=(JAL(0x1e1730),'jal','fhs_gn_text_hook')
+# FHS の調整対象（緑数字モード）: カバーを動かすネイティブのターンテーブル読み取り（1306d0 / 130710）
+HOOKS[0x1f3f90]=(JAL(0x1306d0),'jal','fht_tt_down_hook')
+HOOKS[0x1f40b0]=(JAL(0x130710),'jal','fht_tt_up_hook')
 HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
@@ -439,7 +442,9 @@ REMOD_SKIP = (0x18cfd8, 0x18cfdc, 0x18f2f8, 0x18fd40, 0x190074, 0x190c60, 0x1919
 REMOD_CHAIN = {0xe4438: (2, 0x135724, 'draw_hook'), 0xf9e68: (2, 0x1d95b0, 'gsm_background_hard_hook'),
                0xfa47c: (2, 0x12fae0, 'beam_hook'), 0xfa494: (2, 0x12fae0, 'beam_scratch_hook'),
                0xfa2cc: (2, 0x12fae0, 'eighth_bomb_hook'), 0xe6b94: (3, 0x203490, 'pve_options_hook'),
-               0xe19d4: (2, 0xe1888, 'om_panel_remod_hook'), 0xe19e0: (2, 0xe1888, 'om_panel_remod_hook')}
+               0xe19d4: (2, 0xe1888, 'om_panel_remod_hook'), 0xe19e0: (2, 0xe1888, 'om_panel_remod_hook'),
+               # LIFT のターンテーブル読み取り（FHS の緑数字モードでは LIFT を動かさない）
+               0xfa618: (3, 0x1306d0, 'fht_tt_down_hook'), 0xfa624: (3, 0x130710, 'fht_tt_up_hook')}
 REMOD_ROWS = {0xfe0bc: 'remod_row_a_hook', 0xfe1b0: 'remod_row_b_hook'}      # slti at,s1,99 ; beqz at
 EXH_FOLDER = 78                              # songdb.h: ReMOD's folder id 59 is our CUSTOM folder
 # folder id in ReMOD's drawing (bars, lamps, widget, title); its unused list/menu paths get an id no row has

@@ -559,6 +559,42 @@ void save_result(u8 *result)
     EXIT_MARK(0x22);
 #endif
 }
+/* Background autosave while the RESULT screen is shown. Only the card write
+ * itself (our checked compact/checkpoint writer) runs here; the native card
+ * UI is never created. Any failure leaves ps_after_play set, so the original
+ * foreground autosave at RESULT state5 retries with its normal error UI. */
+static u32 ps_bg_phase,ps_bg_owns_aggregate,ps_bg_failed;
+static s32 ps_bg_wanted(u8 *scene)
+{
+    return !ps_bg_failed && I32(scene+0x2c)!=5 && save_policy==1 && ps_after_play && ps_autosave_on() && ps_game_kind()==4
+        && ps_port()==0 && !ps_state() && !ps_transaction && !ps_probe && !pc_job && !ps_snapshot && !ps_exit_phase;
+}
+static void ps_bg_release(void)
+{
+    if(ps_bg_owns_aggregate)ps_exit_aggregate_end();
+    ps_bg_owns_aggregate=0;ps_bg_phase=0;ps_auto=0;
+}
+static void ps_bg_start(void)
+{
+    u8 *a,*native;cp_record *records=0;u32 count=0;
+    ps_bg_owns_aggregate=!ps_aggregate();
+    if(ps_bg_owns_aggregate)ps_exit_aggregate_begin();
+    a=ps_aggregate();save_diag.detail=0;
+    if(!ps_pack() || !ps_collect(&records,&count)){if(records)free_(records);ps_bg_failed=1;ps_bg_release();return;}
+    native=(u8 *)(u32)I32(a+4);ps_apply_native(records,count,native);
+    ps_snapshot=records;ps_snapshot_n=count;ps_auto=1;
+    if(ps_mc_init()<0){ps_mc_quit();free_(ps_snapshot);ps_snapshot=0;ps_snapshot_n=0;ps_bg_failed=1;ps_bg_release();return;}
+    ps_bg_phase=1;
+}
+/* Returns 1 once no background write is in flight. */
+static s32 ps_bg_step(void)
+{
+    if(!ps_bg_phase)return 1;
+    if(!save_write())return 0;
+    ps_mc_quit();
+    if(save_diag.error){ps_bg_failed=1;ps_reset_native_io(0);}
+    ps_bg_release();return 1;
+}
 /* 17a390 is the RESULT scene update, not the PLAY-scene finish at 1a1800.
  * Its active routine 17a630 already stops result BGM and waits for 13f420
  * before fading into state5. Interpose only there, before its parent callback.
@@ -585,6 +621,15 @@ void save_result_exit(u8 *scene,unsigned long long arg1,unsigned long long arg2)
     }
 #endif
     if(!ps_exit_phase){
+        if(I32(scene+0x2c)!=5){
+            /* RESULT is still shown: advance the background write one step. */
+            if(ps_bg_phase)ps_bg_step();else if(ps_bg_wanted(scene))ps_bg_start();
+            save_result_exit_body(scene,arg1,arg2);EXIT_MARK(0x40+trace_state);return;
+        }
+        /* State5 (after the fade): finish a write still in flight. On success
+         * ps_after_play is clear and the native exit runs with no card UI. */
+        if(ps_bg_phase && !ps_bg_step())return;
+        ps_bg_failed=0;
         if(I32(scene+0x2c)!=5 || save_policy!=1 || !ps_after_play || !ps_autosave_on() || ps_game_kind()!=4 || ps_port()!=0 || ps_state() || ps_transaction){save_result_exit_body(scene,arg1,arg2);EXIT_MARK(0x40+trace_state);return;}
         /* Result draw skips state5. Replace only its completed graphics with
          * the original card UI; result data/subpage objects stay alive until

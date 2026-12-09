@@ -902,6 +902,7 @@ s32 variant_song(void)
 #ifndef HOST_TEST
 #include "gauge_shift.c"
 static void bn_reset(void),bn_start(void),bn_draw(void);
+static void fht_draw(void);
 static u32 fh_wait_field(void);
 #include "fast_slow.c"
 #include "customize_judgement.c"

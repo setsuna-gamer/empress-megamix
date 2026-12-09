@@ -248,8 +248,11 @@ The main menu contains:
 - Songs: enable or disable installed song folders.
 - Skin settings: initial lane brightness, keybeam length, note artwork,
   note height and frame pack. More options are in the in-game skin editor.
-- Autosave: keep the native save-on-exit behavior, or save after returning
-  to song select. AUTOSAVE must still be enabled in the game.
+- Autosave: keep the native save-on-exit behavior, or save after play. After
+  play, the save is written in the background while the RESULT screen is
+  shown, so no save screen appears. If that save fails, the usual save screen
+  and its message appear when you leave RESULT. AUTOSAVE must still be enabled
+  in the game.
 - Bind USB controller: assign and configure a USB controller for either player.
 - Change game file location: select another installation, then restart
   the launcher.
@@ -395,6 +398,11 @@ are unavailable. Differences from ReMOD on a normal EMPRESS disc:
 - On DETAIL OPTION the turntable picks the item and the keys change its value:
   black keys move up, white keys move down. Values stop at the top and bottom.
 - Gauge Auto Shift also covers EX-HARD and ASSIST EASY; it is inactive on HAZARD.
+- FLOATING hi-speed with SUDDEN+, HIDDEN+ or LIFT: press SELECT during play to
+  choose what START+turntable changes, the shutter/lift position (green number
+  kept, as before) or the green number (position kept). While START is held,
+  TT: SHUTTER, TT: LIFT or TT: GREEN is shown on the cover. Each side keeps
+  its choice until the game is closed.
 
 ## Option screen
 

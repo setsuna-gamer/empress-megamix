@@ -297,6 +297,7 @@ unsigned long long fs_play(FS_ARGS)
     unsigned long long r=fs_play_body(FS_PASS);
 #ifndef FAST_SLOW_TEST
     bn_draw();
+    fht_draw();
 #ifdef PLAY_LIFT
     lift_draw();
 #endif

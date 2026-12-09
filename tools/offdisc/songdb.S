@@ -2005,6 +2005,8 @@ sf_select_hook:
         nop
 
         ASSET_HOOK qr_play_hook, qr_play_call
+        ASSET_HOOK fht_tt_down_hook, fht_tt_down
+        ASSET_HOOK fht_tt_up_hook, fht_tt_up
         ASSET_HOOK qr_decision_hook, qr_decision_call
         ASSET_HOOK qr_choice_hook, qr_choice_call
         ASSET_HOOK qr_continue_hook, qr_continue_call

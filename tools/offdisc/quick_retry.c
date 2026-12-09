@@ -145,6 +145,7 @@ unsigned long long qr_play_call(FS_ARGS)
 {
     qr_retry_input();
     qr_hold_ready();
+    fht_frame(qr_phase());
     unsigned long long result=qr_play_native(FS_PASS);
     if(result || qr_kind()!=4){qr.window=qr.armed=qr.queued=0;}
     return result;
