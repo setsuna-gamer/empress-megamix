@@ -135,7 +135,9 @@ static u32 qr_ready_count;
 #define QR_READY_HOLD 118u
 static void qr_hold_ready(void)
 {
-    if(qr_phase()!=3)return;
+    /* Normal play only: in the attract demo START leaves the demo, and
+     * holding the intro then races its teardown (froze/crashed the EE). */
+    if(qr_phase()!=3 || qr_kind()!=4)return;
     u32 mask=qr_mask(),held=0;
     if(!mask)mask=3;
     for(u32 s=0;s<2;s++){if(mask&(1u<<s))held|=qr_raw(s)&QR_START;LOOP_PAD();}
@@ -145,7 +147,7 @@ unsigned long long qr_play_call(FS_ARGS)
 {
     qr_retry_input();
     qr_hold_ready();
-    fht_frame(qr_phase());
+    fht_frame(qr_kind()==4?qr_phase():0);
     unsigned long long result=qr_play_native(FS_PASS);
     if(result || qr_kind()!=4){qr.window=qr.armed=qr.queued=0;}
     return result;

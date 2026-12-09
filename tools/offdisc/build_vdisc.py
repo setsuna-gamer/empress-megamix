@@ -381,6 +381,8 @@ HOOKS[0x1fc464]=(JAL(0x1e1730),'jal','fhs_gn_text_hook')
 # FHS の調整対象（緑数字モード）: カバーを動かすネイティブのターンテーブル読み取り（1306d0 / 130710）
 HOOKS[0x1f3f90]=(JAL(0x1306d0),'jal','fht_tt_down_hook')
 HOOKS[0x1f40b0]=(JAL(0x130710),'jal','fht_tt_up_hook')
+# SELECT 押下中もプレイ中の START 押下状態を保つ（FHS の切り替え中に白/緑数字を消さない）
+HOOKS[0x1f4ca8]=(JAL(0x13ad30),'jal','fht_select_skip_hook')
 HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')

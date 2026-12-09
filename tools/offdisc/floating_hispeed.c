@@ -45,8 +45,8 @@ unsigned long long fhs_bar_index(FS_ARGS){return fhs_index_body(FS_PASS);}
  * shown, START+turntable natively moves the cover; with ReMOD LIFT and no
  * cover it moves the lift. ReMOD then keeps the green number by changing the
  * hi-speed. SELECT during play switches that side to green-number mode:
- * START+turntable then changes ReMOD's hi-speed (cover and lift stay), with the
- * same step and repeat ReMOD uses when nothing else is adjustable. ReMOD state
+ * START+turntable then changes ReMOD's hi-speed (cover and lift stay), at the
+ * rate a cover move would change the visible length. ReMOD state
  * per side: 0xf7f00 FHS on, 0xf7f08 hi-speed, 0xf7fc0 LIFT setup active,
  * 0xfa1f0 LIFT on, 0xfa7f0 LIFT height. */
 #ifndef FHS_TARGET_TEST
@@ -56,6 +56,7 @@ unsigned long long fhs_bar_index(FS_ARGS){return fhs_index_body(FS_PASS);}
 #define fht_tt_down_native(s) (((u32 (*)(u32))0x1306d0)(s))
 #define fht_tt_up_native(s) (((u32 (*)(u32))0x130710)(s))
 #define fht_apply(s) (((void (*)(u32))0xf4508)(s))
+#define fht_visible(s) (((s32 (*)(u32))0xf40b4)(s))
 #endif
 #define FHT_GP 0x2b4bf0u
 #define fht_on(s) (fht_word(0xf7f00+4*(s))!=0)
@@ -70,9 +71,10 @@ unsigned long long fhs_bar_index(FS_ARGS){return fhs_index_body(FS_PASS);}
 #define fht_hidden_plus(s) (fht_word(0x7a32ac+(s)*0x2c)==2)
 #define fht_pad(s) (*(volatile u16 *)(unsigned long)(0x724c8a+(s)*0x1c0))
 #define FHT_SELECT 0x100u
+#define FHT_START 0x800u
 #define FHT_LANE 320
 #define FHT_TOP 16
-static struct {u32 green,select,count[2];} fht;
+static struct {u32 green,select;} fht;
 static u32 fht_active(u32 s)
 {
     return remod_state[1] && fht_on(s) && (fht_cover(s) || fht_lift_on(s));
@@ -83,24 +85,40 @@ static u32 fht_hold(u32 s)
 {
     return (fht.green&(1u<<s)) && fht_active(s) && fht_start(s) && !fht_lift_adjust(s);
 }
+/* The native START-held update (0x1f4ca8) skips a side while its SELECT is
+ * held, which clears the START flag and hides ReMOD's white/green numbers.
+ * Keep START held through the SELECT toggle while the switch is usable. */
+#ifndef FHS_TARGET_TEST
+#define fht_select_native(s) (((u32 (*)(u32))0x13ad30)(s))
+#endif
+u32 fht_select_skip(u32 s)
+{
+    if(fht_active(s) && (fht_pad(s)&FHT_START))return 0;
+    return fht_select_native(s);
+}
 u32 fht_tt_down(u32 s){return fht_hold(s)?0:fht_tt_down_native(s);}
 u32 fht_tt_up(u32 s){return fht_hold(s)?0:fht_tt_up_native(s);}
 /* Called once per play frame before the native update. */
 static void fht_frame(u32 phase)
 {
-    if(phase<3 || phase>5){fht.count[0]=fht.count[1]=0;return;}
+    if(phase<3 || phase>5)return;
     u32 dp=fs_dp()!=0;
     for(u32 s=0;s<2;s++){
         u32 bit=1u<<s,sel=fht_pad(s)&FHT_SELECT,edge=sel && !(fht.select&bit);
         fht.select=(fht.select&~bit)|(sel?bit:0);
-        if(!fht_active(s)){fht.count[s]=0;LOOP_PAD();continue;}
+        if(!fht_active(s)){LOOP_PAD();continue;}
         if(edge){fht.green^=dp?3u:bit;}
-        if(!fht_hold(s)){fht.count[s]=0;LOOP_PAD();continue;}
+        if(!fht_hold(s)){LOOP_PAD();continue;}
         s32 d=(s32)fht_tt_up_native(s)-(s32)fht_tt_down_native(s);
-        if(!d){fht.count[s]=0;LOOP_PAD();continue;}
-        u32 n=++fht.count[s];
-        if(n>=0x18 && (n&7)!=1){LOOP_PAD();continue;}
-        s32 hs=fht_hs(s)+d*10;
+        if(!d){LOOP_PAD();continue;}
+        /* Same feel as moving the cover: the green number changes as much as
+         * a cover move of d lane pixels would change the visible length L
+         * (green ~ L/hs), every frame without repeat delay. */
+        s32 hs=fht_hs(s),len=fht_visible(s);
+        if(len<16)len=16;
+        s32 delta=hs*d/len;
+        if(!delta)delta=d>0?1:-1;
+        hs+=delta;
         if(hs<500)hs=500;if(hs>10000)hs=10000;
         fht_hs(s)=hs;if(dp)fht_hs(s^1)=hs;
         fht_apply(s);if(dp)fht_apply(s^1);
@@ -119,14 +137,14 @@ static void fht_draw(void)
         u32 green=(fht.green&(1u<<s))!=0;
         s32 y,lift=fht_lift(s),bottom=FHT_LANE-lift;u32 step=10;
         const char *t;
-        /* SUDDEN+: above the numbers; a thin cover gets the small font, kept
+        /* SUDDEN+: above the numbers; a thin cover gets the narrow font, kept
          * below the first visible lane line (about y=16). */
         if(fht_cover(s) && !fht_hidden_plus(s)){
-            y=fht_cover_y(s)-38;
-            if(y<FHT_TOP){step=7;y=fht_cover_y(s)-33;if(y<FHT_TOP)y=FHT_TOP;}
+            y=fht_cover_y(s)-27;
+            if(y<FHT_TOP){step=7;y=FHT_TOP;}
             t="SHUTTER";
         }
-        else if(fht_cover(s)){y=fht_cover_y(s)+20;if(y>bottom-12)y=bottom-12;t="SHUTTER";}
+        else if(fht_cover(s)){y=fht_cover_y(s)+19;if(y>bottom-12)y=bottom-12;t="SHUTTER";}
         else {y=bottom+20;t="LIFT";}
         if(green)t="GREEN";
         char text[16]="TT: ";s32 n=4;
