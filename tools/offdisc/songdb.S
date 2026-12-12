@@ -1235,8 +1235,8 @@ vd_fio_reject_hook:
 1:      j \site+0x38
         nop
         .endm
-        RESOURCE_RIVAL resource_rival_graph_a, 0x177750, 0x24020004, $v0, 0x240a0005, resource_graph_a_absent
-        RESOURCE_RIVAL resource_rival_graph_write, 0x1778c0, 0x24030004, $v1, 0x240a0005, resource_zero
+        RESOURCE_RIVAL resource_rival_graph_a, 0x177750, 0x24020004, $v0, 0x240a0005, resource_graph_a_extra
+        RESOURCE_RIVAL resource_rival_graph_write, 0x1778c0, 0x24030004, $v1, 0x240a0005, resource_graph_write_extra
         RESOURCE_RIVAL resource_rival_reset, 0x177970, 0x24020004, $v0, 0x24030005, resource_zero
         RESOURCE_RIVAL resource_rival_lamp_write, 0x1779f0, 0x24030004, $v1, 0x24090005, resource_zero
         RESOURCE_RIVAL resource_rival_lamp_a, 0x177a60, 0x24020004, $v0, 0x24080005, resource_zero
@@ -1245,6 +1245,47 @@ vd_fio_reject_hook:
         RESOURCE_RIVAL resource_rival_lamp_b, 0x179dc0, 0x24030004, $v1, 0x24020005, resource_zero
         RESOURCE_RIVAL resource_rival_score_b, 0x179e50, 0x24030004, $v1, 0x24020005, resource_minus_one
 
+        # MY BEST score graph outside the native 99-song table: added songs keep
+        # theirs in the compact profile (save_compact.c pg_*). Style/difficulty
+        # are checked in C; a missing chart reads as absent, a write is dropped.
+resource_graph_a_extra:
+        beq $a0, $zero, resource_graph_a_absent
+        nop
+        sltiu $at, $a1, E16_RESOURCE_SONGS
+        bne $at, $zero, resource_graph_a_absent
+        nop
+        j pg_read_hook
+        nop
+resource_graph_write_extra:
+        beq $a0, $zero, resource_zero
+        nop
+        sltiu $at, $a1, E16_RESOURCE_SONGS
+        bne $at, $zero, resource_zero
+        nop
+        j pg_write_hook
+        nop
+        ASSET_HOOK pg_read_hook, pg_read_call
+        ASSET_HOOK pg_write_hook, pg_write_call
+
+        # SUDDEN+ position per song (0x19b530 read / 0x19b620 write; a1 song).
+        # Songs 0..98 run the native body after its sign test; added songs (alias
+        # ids, negative or >= 99) keep theirs in the compact profile (save_compact.c cv_*).
+        .globl cover_song_read_entry
+cover_song_read_entry:
+        sltiu $at, $a1, E16_RESOURCE_SONGS   # added songs are aliases >= 99 or negative
+        beq $at, $zero, cv_read_hook
+        nop
+        j 0x19b538
+        nop
+        .globl cover_song_write_entry
+cover_song_write_entry:
+        sltiu $at, $a1, E16_RESOURCE_SONGS
+        beq $at, $zero, cv_write_hook
+        nop
+        j 0x19b628
+        nop
+        ASSET_HOOK cv_read_hook, cv_read_call
+        ASSET_HOOK cv_write_hook, cv_write_call
 resource_graph_a_absent:
         beq $9, $zero, resource_graph_absent
         li $at, -1
@@ -1840,6 +1881,17 @@ remod_exh_bar_done:
         lui $1, 0x10
         j 0xfc60c
         sw $3, -0x1000($1)
+        # ReMOD's EX-HARD CLEAR label: draw "EX-" in C (exh_label_call), then
+        # resume at its restore of stack+0x10 / flash pass / the native sprite.
+        .globl exh_label_hook
+exh_label_hook:
+        move $4, $sp
+        SAVE
+        jal exh_label_call
+        nop
+        RESTORE
+        j 0xff740
+        nop
         REMOD_ROW remod_row_b_hook, 0xfe1bc, 0xfe260
         ASSET_HOOK lift_hidden_hook,lift_hidden_call
         GSM_BODY lift_hidden_body,0x00041080,0x00441821,0x2059d8
@@ -2008,6 +2060,7 @@ sf_select_hook:
         ASSET_HOOK fht_tt_down_hook, fht_tt_down
         ASSET_HOOK fht_tt_up_hook, fht_tt_up
         ASSET_HOOK fht_select_skip_hook, fht_select_skip
+        ASSET_HOOK fhg_store_hook, fhg_store
         ASSET_HOOK qr_decision_hook, qr_decision_call
         ASSET_HOOK qr_choice_hook, qr_choice_call
         ASSET_HOOK qr_continue_hook, qr_continue_call

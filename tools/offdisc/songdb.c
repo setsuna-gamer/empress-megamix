@@ -492,6 +492,37 @@ void frame_select(u8 *play)
 static void set_tint(u32 v) { cur_tint = v; if (remod_state[2]) *(volatile u32 *)(unsigned long)remod_state[2] = v; }
 void tint_body(u8 *entry, u16 *rect, u8 *params);                  /* songdb.S: the original FUN_00135540 */
 
+/* ReMOD's EX-HARD CLEAR label (0xff500, replacing the lamp-name draw 0x21c9b8):
+ * "EX-" from FONT452 glyphs in front of the native HARD CLEAR sprite, added
+ * (t3 + stack+0 > 100) and without the black edge the native lettering has.
+ * Draw it here instead: the same glyphs and colours (ReMOD's flash colour, then
+ * its grey band clipped to the top rows), a 1px black outline behind them, and
+ * a half-width hyphen. ReMOD saved a0..t3 at 0xff074, the caller's stack+0 at
+ * 0xff094 and the flash bit at 0xff098; frame = the caller's stack arguments.
+ * The same layer draws earlier sprites in front, so the outline goes last. */
+#define EXL_DRAW ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const void *,s32))0x12fdd0)
+#define EXL_SAVED(i) (*(volatile s32 *)(unsigned long)(0xff074u+4u*(i)))
+void exh_label_call(u8 *frame)
+{
+    static const u32 glyph[3]={0x1c4011au,0x1c4018cu,0x1c40054u};   /* E X - */
+    static const s8 gx[3]={-24,-14,-5},gw[3]={100,100,50};       /* 「EX-HARD」と続けて読める間隔（文字間 約 1.5px、ハイフンが H に重ならない） */
+    static const s8 ox[8]={-1,1,0,0,-1,1,-1,1},oy[8]={0,0,-1,1,-1,-1,1,1};
+    s32 x=EXL_SAVED(1),y=EXL_SAVED(2),sy=EXL_SAVED(4),t1=EXL_SAVED(5),t2=EXL_SAVED(6),alpha=EXL_SAVED(7);
+    s32 normal=*(volatile s32 *)(unsigned long)0xff094u,layer=*(s32 *)(frame+8),flags=*(s32 *)(frame+0x18);
+    const void *rect=(const void *)(unsigned long)*(u32 *)(frame+0x10);
+    short band[4]={(short)(x-24),(short)(y+1),24,4};
+    u32 i,k;
+    set_tint(*(volatile s32 *)(unsigned long)0xff098u?0x8080:0x80);
+    for(i=0;i<3;i++){EXL_DRAW(glyph[i],x+gx[i],y,gw[i],sy,t1,t2,alpha,100,layer,rect,flags);LOOP_PAD();}
+    set_tint(0x606060);
+    for(i=0;i<3;i++){EXL_DRAW(glyph[i],x+gx[i],y,gw[i],sy,t1,t2,alpha,100,layer,band,flags);LOOP_PAD();}
+    set_tint(0);
+    for(i=0;i<3;i++)for(k=0;k<8;k++){
+        EXL_DRAW(glyph[i],x+gx[i]+ox[k],y+oy[k],gw[i],sy,t1,t2,alpha,normal,layer,rect,flags);LOOP_PAD();}
+    set_tint(0x808080);
+    *(volatile u32 *)(unsigned long)0xff09cu=*(u32 *)(frame+0x10);       /* ReMOD restores stack+0x10 from here */
+}
+
 #include "eighth_hud.c"
 
 /* lane interior (x, y, w, h) of the lane sprite of skins #67..#72 (lane_spr, songdb.S): #69 / #70 also carry the

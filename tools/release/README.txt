@@ -399,6 +399,11 @@ are unavailable. Differences from ReMOD on a normal EMPRESS disc:
   kept, as before) or the green number (position kept). While START is held,
   TT: SHUTTER, TT: LIFT or TT: GREEN is shown on the cover. Each side keeps
   its choice until the game is closed.
+- With FLOATING hi-speed, the shutter position (shared by all songs) and the
+  green number are saved as set before the song starts (song title and
+  READY!). Changes during play last for that play only.
+- Without FLOATING hi-speed, added songs also keep their own SUDDEN+ position
+  (MEGAMIX save format only).
 
 Option screen
 -------------
@@ -452,7 +457,7 @@ when pressed, as usual.
 - MAX BPM: highest BPM in the song, slow first.
 - DIFFICULTY TYPE: BEGINNER, NORMAL, HYPER, ANOTHER, BLACK.
 - CLEAR LAMP: no play, FAILED, ASSIST, EASY, CLEAR, HARD, EX-HARD, FULL COMBO.
-- SCORE RATE: best EX score rate first, unplayed last.
+- SCORE RATE: unplayed first, then lowest EX score rate to AAA.
 - MISS COUNT: unplayed first, then most misses.
 - MY BEST: most plays first.
 

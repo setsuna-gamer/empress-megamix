@@ -391,6 +391,10 @@ FAST/SLOW, F/S counters, Ghost)을 대체하며, ReMOD가 없으면 사용할 �
   누르면, START+턴테이블로 바꾸는 대상을 셔터/LIFT 위치(녹색 숫자 유지, 기존과 동일)와
   녹색 숫자(위치 유지) 사이에서 전환합니다. START를 누르는 동안 셔터 위에
   TT: SHUTTER / TT: LIFT / TT: GREEN 이 표시됩니다. 선택은 게임을 끌 때까지 쪽마다 유지됩니다.
+- FLOATING 하이스피드의 셔터 위치(모든 곡 공통)와 녹색 숫자는 곡이 시작되기 전(곡명 표시,
+  READY!까지)에 바꾼 값을 저장합니다. 플레이 중에 바꾼 값은 그 플레이에만 적용됩니다.
+- FLOATING 하이스피드를 쓰지 않을 때의 SUDDEN+ 위치는 추가곡도 곡마다 저장합니다
+  (MEGAMIX 형식 세이브만).
 
 ## 옵션 화면
 
@@ -435,7 +439,7 @@ ReMOD가 필요합니다. ReMOD가 있으면 SELECT로 이 화면과 DETAIL OPTI
 - MAX BPM: 곡 중 최대 BPM 낮은 순.
 - DIFFICULTY TYPE: BEGINNER, NORMAL, HYPER, ANOTHER, BLACK 순.
 - CLEAR LAMP: 미플레이, FAILED, ASSIST, EASY, CLEAR, HARD, EX-HARD, FULL COMBO 순.
-- SCORE RATE: EX 스코어율 높은 순. 미플레이는 마지막.
+- SCORE RATE: 미플레이, EX 스코어율 낮은 순 (AAA가 마지막).
 - MISS COUNT: 미플레이가 먼저, 그다음 미스 많은 순.
 - MY BEST: 플레이 횟수 많은 순.
 

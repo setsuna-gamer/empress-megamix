@@ -113,11 +113,11 @@ static s32 sort_key(song_row_t *r,s32 dp,s32 smode)
     case 4:v=*(short *)(rec+0x44);return v<0?*(short *)(rec+0x42):v;  /* highest BPM, slow first */
     case 5:return r->diff==3?0:r->diff==4?4:r->diff+1;                /* BEGINNER N H A BLACK */
     case 6:lamp=sv[15]>>5;return lamp*2+(lamp==5&&(sv[0x1b]&0x80));   /* none F A E N H EX-HARD FC */
-    case 7:                                                            /* EX score / max, best first, unplayed last */
-        if(sv[0xb]>>4==9)return 1;
+    case 7:                                                            /* EX score / max: unplayed, then lowest .. AAA */
+        if(sv[0xb]>>4==9)return -1;
         ex=(I32(sv+8)>>14)&0x3fff;
         notes=dp?*(u16 *)(rec+0x112+r->diff*4)+*(u16 *)(rec+0x114+r->diff*4):*(u16 *)(rec+0x108+r->diff*2);
-        return notes>0?-(ex*5000/notes):0;
+        return notes>0?ex*5000/notes:0;
     case 8:miss=(short)(*(u16 *)(sv+12)<<1);miss>>=1;return miss<0?-0x8000:-miss; /* unplayed, then most misses */
     case 9:return -((I32(sv+12)>>15)&0x3fff);                         /* most plays */
     default:return 0;

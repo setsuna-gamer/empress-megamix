@@ -404,6 +404,10 @@ ReMODを入れていない場合、これらの機能は使えません。
   従来どおり）と緑数字（位置を維持）で切り替えます。STARTを押している間、シャッターの
   上に TT: SHUTTER / TT: LIFT / TT: GREEN と表示します。選択はゲームを終了するまで
   側ごとに保持します。
+- FLOATINGハイスピードのシャッター位置（全曲共通）と緑数字は、曲が始まる前（曲名表示・
+  READY!まで）に変えた値を保存します。演奏中の変更はそのプレイだけです。
+- FLOATINGハイスピードを使わないときのSUDDEN+の位置は、追加曲も曲ごとに保存します
+  （MEGAMIX形式のセーブのみ）。
 
 ## オプション画面
 
@@ -448,7 +452,7 @@ ReMODが必要です。ReMODがある場合、SELECTでこの画面とDETAIL OPT
 - MAX BPM：曲中の最大BPMの低い順。
 - DIFFICULTY TYPE：BEGINNER、NORMAL、HYPER、ANOTHER、BLACKの順。
 - CLEAR LAMP：未プレイ、FAILED、ASSIST、EASY、CLEAR、HARD、EX-HARD、FULL COMBOの順。
-- SCORE RATE：EXスコア率の高い順。未プレイは最後。
+- SCORE RATE：未プレイ、EXスコア率の低い順（AAA が最後）。
 - MISS COUNT：未プレイが先頭、その後ミスの多い順。
 - MY BEST：プレイ回数の多い順。
 

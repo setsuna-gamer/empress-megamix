@@ -20,6 +20,20 @@ static struct {u32 live,dirty;} fhs;
 #define FHC_COVER(s) (*(volatile short *)(unsigned long)(0x2b4bf0u-0x7690+2*(s)))
 static u32 fhc_on(u32 s){return remod_state[1] && *(volatile s32 *)(unsigned long)(0xf7f00+4*s)!=0;}
 static u32 fhc_profile(u32 s){return (fs_dp()?2:0)+s;}
+/* FHS settings (shared cover position, ReMOD's green number) keep what was
+ * set before the song started: changes during play (phase 5 and later) are
+ * used for that play only. fht_frame marks every play frame. */
+static u32 fhp_live,fhp_stamp;
+static void fhp_mark(u32 phase){fhp_live=phase>=5;fhp_stamp=fs_frame();}
+static u32 fhp_playing(void){return fhp_live && (u32)(fs_frame()-fhp_stamp)<4;}
+/* ReMOD stores its green number (0xf4384 -> native 0x19b450, one per style
+ * and side) on every change and reloads it at the start of each play. */
+#define fhg_native(a,b,c,d) (((void (*)(u32,s32,s32,s32))0x19b450)((a),(b),(c),(d)))
+void fhg_store(u32 save,s32 style,s32 side,s32 value)
+{
+ if(fhp_playing())return;
+ fhg_native(save,style,side,value);
+}
 static void fhc_store(u32 p,s32 v)
 {
  u32 h=v<0?0:v>320?320:(u32)v;
@@ -44,7 +58,7 @@ unsigned long long fhs_restore_call(FS_ARGS)
 unsigned long long fhs_commit_call(FS_ARGS)
 {
  FHS_PREVIEW_GUARD
- if((u32)a<2 && fhc_on((u32)a))fhc_store(fhc_profile((u32)a),FHC_COVER((u32)a));
+ if((u32)a<2 && fhc_on((u32)a) && !fhp_playing())fhc_store(fhc_profile((u32)a),FHC_COVER((u32)a));
  return fhs_commit_body(FS_PASS);
 }
 unsigned long long fhs_chart_call(FS_ARGS){unsigned long long r=fhs_chart_body(FS_PASS);bn_start();return r;}
@@ -128,6 +142,7 @@ u32 fht_tt_up(u32 s){return fht_hold(s)?0:fht_tt_up_native(s);}
 /* Called once per play frame before the native update. */
 static void fht_frame(u32 phase)
 {
+    fhp_mark(phase);
     if(phase<3 || phase>5)return;
     u32 dp=fs_dp()!=0;
     for(u32 s=0;s<2;s++){

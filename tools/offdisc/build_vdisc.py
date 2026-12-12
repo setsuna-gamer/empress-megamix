@@ -52,7 +52,13 @@ WORDS = {0x192a40: (0x0c04c398, 0), # RANDOM: let native title intro play instea
          # プレイ開始時のスコアグラフの対象（0x203810 → gp-0x75a8）: バトル（0x7a3294 != 0）なら 0 にして
          # グラフを出さない。DOUBLE BATTLE でも出すためバトルの判定を飛ばす（2P BATTLE は後の人数の判定
          # 0x206060 == 1 で従来どおり 0 になる）
-         0x203904: (0x10400003, 0x10000003)}    # beqz v0 -> b
+         0x203904: (0x10400003, 0x10000003),    # beqz v0 -> b
+         # カバー位置の読み書きのうち曲番号を使わない（スタイル・側ごとに 1 つの）もの:
+         # SUDDEN+ と HIDDEN+ の両方（0x19ad50 / 0x19ae20）、HIDDEN+（0x19af10 / 0x19afe0）。
+         # 曲番号 0..98 の判定（bltz a1 / slti a1,99）で追加曲（別名の曲番号は負または 99 以上）だけ
+         # 既定値 40・保存なしになっていたので外す
+         **{va: (0x28a10063, 0x28a17fff) for va in (0x19ad58, 0x19ae28, 0x19af18, 0x19afe8)},
+         0x19ad50: (0x04a0002f, 0), 0x19ae20: (0x04a00039, 0), 0x19af10: (0x04a0002f, 0), 0x19afe0: (0x04a00039, 0)}
 # The USB launcher has just rebooted the original IOPRP310 from an EE buffer
 # and restored USB. Avoid rebooting it again from mass: in FUN_0012f790.
 # Keep native service/client initialization and all seven original module loads.
@@ -384,6 +390,9 @@ HOOKS[0x1f40b0]=(JAL(0x130710),'jal','fht_tt_up_hook')
 # SELECT 押下中もプレイ中の START 押下状態を保つ（FHS の切り替え中に白/緑数字を消さない）
 HOOKS[0x1f4ca8]=(JAL(0x13ad30),'jal','fht_select_skip_hook')
 HOOKS[0x1fc518]=(JAL(0x1e1730),'jal','fhs_label_text_hook')
+# SUDDEN+ の曲ごとの位置（0x19b530 読み出し / 0x19b620 書き込み）: 追加曲は compact セーブの MP_COVERS へ
+HOOKS[0x19b530]=(0x04a00037,'j','cover_song_read_entry');HOOKS[0x19b534]=(0x00000000,None,None)
+HOOKS[0x19b620]=(0x04a00041,'j','cover_song_write_entry');HOOKS[0x19b624]=(0x00000000,None,None)
 
 HOOKS[0x1ffbb0]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
 HOOKS[0x1ffca8]=(JAL(0x2058b0),'jal','fhs_bar_index_hook')
@@ -446,7 +455,9 @@ REMOD_CHAIN = {0xe4438: (2, 0x135724, 'draw_hook'), 0xf9e68: (2, 0x1d95b0, 'gsm_
                0xfa2cc: (2, 0x12fae0, 'eighth_bomb_hook'), 0xe6b94: (3, 0x203490, 'pve_options_hook'),
                0xe19d4: (2, 0xe1888, 'om_panel_remod_hook'), 0xe19e0: (2, 0xe1888, 'om_panel_remod_hook'),
                # LIFT のターンテーブル読み取り（FHS の緑数字モードでは LIFT を動かさない）
-               0xfa618: (3, 0x1306d0, 'fht_tt_down_hook'), 0xfa624: (3, 0x130710, 'fht_tt_up_hook')}
+               0xfa618: (3, 0x1306d0, 'fht_tt_down_hook'), 0xfa624: (3, 0x130710, 'fht_tt_up_hook'),
+               # FHS の緑数字の保存（0x19b450、スタイル・側ごと）: 演奏中の変更は保存しない
+               0xf444c: (3, 0x19b450, 'fhg_store_hook')}
 REMOD_ROWS = {0xfe0bc: 'remod_row_a_hook', 0xfe1b0: 'remod_row_b_hook'}      # slti at,s1,99 ; beqz at
 EXH_FOLDER = 78                              # songdb.h: ReMOD's folder id 59 is our CUSTOM folder
 # folder id in ReMOD's drawing (bars, lamps, widget, title); its unused list/menu paths get an id no row has
@@ -461,6 +472,8 @@ REMOD_FOLDER_FLASH = {0xfc218: (0x10400062, 0)}
 # DETAIL OPTION values: black keys previous, white keys next, no wrap (remod_detail_value, mod_menu.c)
 REMOD_DETAIL = {0xe0a18: (0x92430164, 'remod_detail_value_hook', 2)}
 REMOD_EXH_BAR = {0xfc394: (JAL(0x12fdd0), 'remod_exh_bar_hook', 3), 0xfc39c: (0x1000009b, 'remod_exh_bar_done', 2)}
+# EX-HARD CLEAR lamp label in the song panel: "EX-" with a black outline and a short hyphen (exh_label_call)
+REMOD_EXH_LABEL = {0xff588: (0x3c010010, 'exh_label_hook', 2)}
 REMOD_ROW_IDS = {0xfc108: (0x2a210064, 0x2a21007d), 0xfc118: (0x28610066, 0x2861007f),
                  0xfc124: (0x24030065, 0x2403007e), 0xfc130: (0x8c630468, 0x8c630404)}
 LAMP_RANGE = (0x187000, 0x197000)                # music-select scene: every byte access at offset 0x6e8
@@ -1014,7 +1027,7 @@ def main():
     for va, w in sorted(REMOD_FOLDER.items()):lines.append('L %x %08x %08x' % (va, w, w & 0xffff0000 | EXH_FOLDER))
     for va, (o, n) in sorted(REMOD_ROW_IDS.items()):lines.append('L %x %08x %08x' % (va, o, n))
     for va, (o, n) in sorted(REMOD_FOLDER_FLASH.items()):lines.append('L %x %08x %08x' % (va, o, n))
-    for va, (o, sym, op) in sorted({**REMOD_EXH_BAR, **REMOD_DETAIL}.items()):lines.append('L %x %08x %08x' % (va, o, op << 26 | syms[sym] >> 2))
+    for va, (o, sym, op) in sorted({**REMOD_EXH_BAR, **REMOD_DETAIL, **REMOD_EXH_LABEL}.items()):lines.append('L %x %08x %08x' % (va, o, op << 26 | syms[sym] >> 2))
     if args.export_reference:reference.export(args.export_reference)
     open(os.path.join(out, 'vdisc.txt'), 'w').write('\n'.join(lines) + '\n')
     print('runtime %d bytes at %x (block %d KB), conf %x, sdb %x, %d jal sites, %d words'

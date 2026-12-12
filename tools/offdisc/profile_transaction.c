@@ -112,10 +112,16 @@ static int measure_start(void *context,int op,mp_u64 at,void *p,mp_u32 n)
     mp_transaction *t=context;(void)op;(void)at;(void)p;t->measure_result=(int)n;return 0;
 }
 static int measure_poll(void *context,int *out){mp_transaction *t=context;*out=t->measure_result;return 1;}
+/* MP_COVERS (7): SUDDEN+ positions of added songs (save_compact.c cv_*). */
+#ifndef MP_COVERS
+#define MP_COVERS 7u
+#endif
 static int editable(const mp_section *s)
 {
     return s->version==1 && ((s->type==MP_METADATA && !s->stride) ||
-        ((s->type==MP_CHARTS || s->type==MP_SONGS) && s->stride==48) || (s->type==MP_NATIVE && s->stride==1));
+        ((s->type==MP_CHARTS || s->type==MP_SONGS) && s->stride==48) || (s->type==MP_GRAPHS && s->stride==80) ||
+        (s->type==MP_COVERS && s->stride==20) ||
+        (s->type==MP_NATIVE && s->stride==1));
 }
 static int guard_section(void *context,mp_u64 index,const mp_section *old)
 {

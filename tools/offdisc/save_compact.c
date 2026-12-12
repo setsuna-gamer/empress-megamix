@@ -50,6 +50,179 @@ static s32 pc_error(s32 r)
 }
 static s32 pc_empty(const u8 *p,u32 n){while(n--){if(*p++)return 0;LOOP_PAD();}return 1;}
 static void pc_zero(void *p,u32 n){u8 *q=p;while(n--){*q++=0;LOOP_PAD();}}
+/* MY BEST score graphs of charts outside the native 99-song table. The native
+ * table (settings+8, 0x200 per song) has no room for added songs, so their
+ * graphs live in an optional MP_GRAPHS section of the compact profile: entries
+ * of the 16-byte chart identity followed by the native 64-byte record
+ * (+0x0e..+0x4e: two spare bytes, best EX score, 60 per-segment gains), sorted
+ * by identity. The section is an ordinary resident domain, so LOAD restores it
+ * and SAVE writes it; a write during a running SAVE waits in pg_pending. */
+#define PG_STRIDE 80u
+#define PG_MAX 4096u
+static u8 pg_pending[PG_STRIDE];
+static u32 pg_pending_on;
+static s32 pg_best(const u8 *e){return (short)(e[18]|e[19]<<8);}
+/* Sorted fixed-stride sections of the compact profile (MP_GRAPHS, MP_COVERS):
+ * entries ordered by their first n key bytes. */
+static pc_domain *pd_domain(u32 type,u32 stride)
+{
+    pc_domain *d=pc_domains,*r=0;
+    while(d && d->section.type<type){d=d->next;LOOP_PAD();}
+    if(d && d->section.type==type && d->section.version==1 && d->section.stride==stride)r=d;
+    LOOP_PAD(); /* no short backward branch into the shared return (EE erratum check) */
+    return r;
+}
+static s32 pd_cmp(const u8 *a,const u8 *b,u32 n)
+{
+    for(u32 i=0;i<n;i++){if(a[i]!=b[i])return a[i]<b[i]?-1:1;LOOP_PAD();}
+    return 0;
+}
+/* First entry not below key; *found when it is key. */
+static u32 pd_find(const pc_domain *d,const u8 *key,u32 n,s32 *found)
+{
+    u32 lo=0,hi=(u32)d->section.count,stride=d->section.stride;
+    while(lo<hi){u32 mid=(lo+hi)>>1;if(pd_cmp(d->data+mid*stride,key,n)<0)lo=mid+1;else hi=mid;LOOP_PAD();}
+    *found=lo<(u32)d->section.count && !pd_cmp(d->data+lo*stride,key,n);
+    return lo;
+}
+static const u8 *pd_lookup(u32 type,u32 stride,const u8 *key,u32 n)
+{
+    pc_domain *d=pd_domain(type,stride);s32 found;u32 i;
+    if(!d)return 0;
+    i=pd_find(d,key,n,&found);return found?d->data+i*stride:0;
+}
+static s32 pd_store(u32 type,u32 stride,u32 n,u32 max,const u8 *entry)
+{
+    pc_domain *d=pd_domain(type,stride),**p;s32 found;u32 count,i,bytes;u8 *v;
+    if(!d){
+        p=&pc_domains;while(*p && (*p)->section.type<type){p=&(*p)->next;LOOP_PAD();}
+        if(*p && (*p)->section.type==type)return 0; /* another version: keep it untouched */
+        if(!(d=malloc_(sizeof *d)))return 0;
+        pc_zero(d,sizeof *d);d->section.type=type;d->section.version=1;d->section.stride=stride;
+        d->next=*p;*p=d;
+    }
+    count=(u32)d->section.count;i=pd_find(d,entry,n,&found);
+    if(found){ps_copy(d->data+i*stride,entry,stride);return 1;}
+    if(count>=max)return 0;
+    bytes=(count+1)*stride;if(!(v=malloc_(bytes)))return 0;
+    if(i)ps_copy(v,d->data,i*stride);
+    ps_copy(v+i*stride,entry,stride);
+    if(count>i)ps_copy(v+(i+1)*stride,d->data+i*stride,(count-i)*stride);
+    if(d->data)free_(d->data);
+    d->data=v;d->section.count=count+1;d->section.bytes=bytes;return 1;
+}
+static const u8 *pg_lookup(const u8 *id)
+{
+    if(pg_pending_on && !pd_cmp(pg_pending,id,16))return pg_pending;
+    return pd_lookup(MP_GRAPHS,PG_STRIDE,id,16);
+}
+static s32 pg_store(const u8 *entry){return pd_store(MP_GRAPHS,PG_STRIDE,16,PG_MAX,entry);}
+static s32 pg_busy(void){return pc_job && !pc_job->loading;}
+static void pg_flush(void)
+{
+    if(pg_pending_on && !pg_busy()){pg_store(pg_pending);pg_pending_on=0;}
+}
+/* 0x177750 for songs >= 99: a=table b=song c=style(0 SP,1 DP) d=difficulty
+ * e=56 cumulative EX gains f=best EX score (-1 none). 1 when present. */
+unsigned long long pg_read_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,
+                                unsigned long long e,unsigned long long f)
+{
+    u16 *gain=(u16 *)(unsigned long)(u32)e;short *best=(short *)(unsigned long)(u32)f;
+    const u8 *id=(u32)c<2?chart_identity((s32)b,(s32)c,(s32)d):0,*r;u32 i,t=0;(void)a;
+    pg_flush();
+    r=id?pg_lookup(id):0;
+    if(!r || pg_best(r)<0){if(gain)gain[0]=0;if(best)*best=-1;return 0;}
+    if(gain)for(i=0;i<56;i++){t+=r[20+i];gain[i]=(u16)t;LOOP_PAD();}
+    if(best)*best=(short)pg_best(r);
+    return 1;
+}
+/* 0x1778c0 for songs >= 99: e=60 per-segment gains, f=EX score. Like the
+ * native writer, keep the stored graph when the new score is lower. */
+unsigned long long pg_write_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,
+                                 unsigned long long e,unsigned long long f)
+{
+    const u8 *id=(u32)c<2?chart_identity((s32)b,(s32)c,(s32)d):0,*old;u8 entry[PG_STRIDE];(void)a;
+    if(!id || !e)return 0;
+    pg_flush();
+    if((old=pg_lookup(id))){if((short)f<pg_best(old))return 0;ps_copy(entry,old,PG_STRIDE);}
+    else pc_zero(entry,PG_STRIDE);
+    ps_copy(entry,id,16);entry[18]=(u8)f;entry[19]=(u8)(f>>8);ps_copy(entry+20,(const u8 *)(unsigned long)(u32)e,60);
+    if(pg_busy()){ps_copy(pg_pending,entry,PG_STRIDE);pg_pending_on=1;}
+    else pg_store(entry);
+    return 0;
+}
+/* SUDDEN+ positions of songs outside the native 99-song table. The native
+ * per-song store (0x19b530 read / 0x19b620 write; style class 0 and 1, class 2
+ * is one value for every song) has no room for added songs, which therefore
+ * always restarted at 40. They live in an optional MP_COVERS section: the song
+ * key (the identity of its first chart, SP N..X then DP N..X), class, side and
+ * the position (16..320, like the native writer), sorted by the first 18 bytes.
+ * Writes during a running SAVE wait in cv_pending. */
+#ifndef MP_COVERS
+#define MP_COVERS 7u
+#endif
+#define CV_STRIDE 20u
+#define CV_KEY 18u
+#define CV_MAX 16384u
+#define CV_DEFAULT 40
+#define CV_NATIVE_READ(a,c,d) (((s32 (*)(u32,s32,s32,s32))0x19b530)((a),0,(c),(d)))
+#define CV_NATIVE_WRITE(a,c,d,v) (((void (*)(u32,s32,s32,s32,s32))0x19b620)((a),0,(c),(d),(v)))
+static u8 cv_pending[4][CV_STRIDE];
+static u32 cv_pending_n;
+static const u8 *cv_song(s32 song)
+{
+    const u8 *id=0;
+    for(u32 i=0;i<10 && !id;i++){id=chart_identity(song,i>=5,i%5);LOOP_PAD();}
+    return id;
+}
+/* Native style class (0x268e70): styles 0,1 -> 0, 2,3 -> 1, 4,5 -> 2, others none. */
+static u32 cv_class(unsigned long long style){return (u32)style<6?(u32)style>>1:3;}
+static s32 cv_key(u8 *key,s32 song,u32 cls,s32 side)
+{
+    const u8 *id=cv_song(song);
+    if(!id || (u32)side>1)return 0;
+    pc_zero(key,CV_STRIDE);ps_copy(key,id,16);key[16]=(u8)cls;key[17]=cls?(u8)side:0;
+    return 1;
+}
+static const u8 *cv_lookup(const u8 *key)
+{
+    const u8 *r=0;
+    for(u32 i=0;i<cv_pending_n;i++){if(!pd_cmp(cv_pending[i],key,CV_KEY))r=cv_pending[i];LOOP_PAD();}
+    return r?r:pd_lookup(MP_COVERS,CV_STRIDE,key,CV_KEY);
+}
+static void cv_flush(void)
+{
+    if(pg_busy())return;
+    for(u32 i=0;i<cv_pending_n;i++){pd_store(MP_COVERS,CV_STRIDE,CV_KEY,CV_MAX,cv_pending[i]);LOOP_PAD();}
+    cv_pending_n=0;
+}
+/* 0x19b530 for songs >= 99: a=save b=song c=style d=side. */
+unsigned long long cv_read_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d)
+{
+    u8 key[CV_STRIDE];const u8 *r;u32 cls=cv_class(c);
+    if(cls==2)return (unsigned long long)(long long)CV_NATIVE_READ((u32)a,(s32)c,(s32)d);
+    if(cls>2 || !cv_key(key,(s32)b,cls,(s32)d))return CV_DEFAULT;
+    cv_flush();
+    if(!(r=cv_lookup(key)))return CV_DEFAULT;
+    return (unsigned long long)(long long)(short)(r[18]|r[19]<<8);
+}
+/* 0x19b620 for songs >= 99: e=position. */
+unsigned long long cv_write_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,
+                                 unsigned long long e)
+{
+    u8 key[CV_STRIDE];const u8 *old;u32 cls=cv_class(c),i;s32 v=(short)e;
+    if(v>320)v=320;if(v<16)v=16;
+    if(cls==2){CV_NATIVE_WRITE((u32)a,(s32)c,(s32)d,v);return 0;}
+    if(cls>2 || !cv_key(key,(s32)b,cls,(s32)d))return 0;
+    cv_flush();
+    if((old=cv_lookup(key)) && (short)(old[18]|old[19]<<8)==v)return 0;
+    key[18]=(u8)v;key[19]=(u8)(v>>8);
+    if(!pg_busy()){pd_store(MP_COVERS,CV_STRIDE,CV_KEY,CV_MAX,key);return 0;}
+    for(i=0;i<cv_pending_n;i++){if(!pd_cmp(cv_pending[i],key,CV_KEY))break;LOOP_PAD();}
+    if(i==4){for(i=1;i<4;i++){ps_copy(cv_pending[i-1],cv_pending[i],CV_STRIDE);LOOP_PAD();}i=3;}
+    ps_copy(cv_pending[i],key,CV_STRIDE);if(i==cv_pending_n)cv_pending_n++;
+    return 0;
+}
 static int pc_load_section(void *context,mp_u64 index,const mp_section *s)
 {
     pc_job_t *j=context;(void)index;
@@ -182,7 +355,7 @@ static s32 pc_finish(s32 error)
         ps_copy(ps_native_tracked,ps_pending_tracked,124);ps_copy(pc_uuid,info->uuid,16);pc_sequence=info->sequence;pc_selected=1;
         ps_after_play=0;save_diag.records=count;save_diag.committed=save_diag.revision;
     }
-    pc_job_free();if(ps_snapshot){free_(ps_snapshot);ps_snapshot=0;}ps_snapshot_n=0;ps_packed=0;
+    pc_job_free();pg_flush();cv_flush();if(ps_snapshot){free_(ps_snapshot);ps_snapshot=0;}ps_snapshot_n=0;ps_packed=0;
     if(ps_pending_base){free_(ps_pending_base);ps_pending_base=0;}ps_pending_base_n=0;
     save_diag.error=pc_error(error);save_diag.phase=0;ps_reset_native_io(save_diag.error);return 1;
 }
