@@ -34,13 +34,17 @@ extern struct mm_control menu_control;
 #define gsm_remod() (remod_state[1]!=0)
 #endif
 /* Gauge ladder, lowest first. ReMOD (v0.5) adds ASSIST EASY (EASY gauge with
- * option +0x1c = 2) and EX-HARD (gauge kind 5 with option +0x20 = 3; its fixed
+ * option +0x1c = 2) and EX-HARD (gauge kind 5, stored option +0x20 = 3; its fixed
  * damage is ReMOD's patch inside the native updater 0x22f830). Each virtual
  * gauge is the native gauge object with its own kind, run through the native
  * coefficient/gain/updater with that type's option words. HAZARD (+0x20 = 2)
  * and course kinds 3/4 stay native. */
 enum { GSM_AEASY, GSM_EASY, GSM_NORMAL, GSM_HARD, GSM_EXHARD, GSM_TYPES };
-static const s8 gsm_kind[GSM_TYPES]={1,1,0,2,5}, gsm_o7[GSM_TYPES]={2,1,0,0,0}, gsm_o8[GSM_TYPES]={0,0,0,1,3};
+/* Play-time option +0x20 is 1 for EX-HARD too: the native option copy
+ * (0x2037c4) turns the stored 3 into 1, and the stage clear test 0x203d60
+ * treats only 1/2 as survival gauges (anything else needs 80%). EX-HARD is
+ * told apart by gauge kind 5; the stored value 3 is reported by gsm_hard_raw. */
+static const s8 gsm_kind[GSM_TYPES]={1,1,0,2,5}, gsm_o7[GSM_TYPES]={2,1,0,0,0}, gsm_o8[GSM_TYPES]={0,0,0,1,1};
 #define gsm_hardish(t) ((t)>=GSM_HARD)
 u32 gauge_shift_enabled;
 static u32 gsm_active;
@@ -154,7 +158,7 @@ void gsm_update(s32 side,s32 judge)
 s32 gsm_hard(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_hardish(gsm_best[s]):-1; }
 s32 gsm_easy(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_best[s]<=GSM_EASY:-1; }
 /* Raw HARD option value (0x1d9f30): 1 = HARD, 3 = ReMOD EX-HARD (its result code checks 3). */
-s32 gsm_hard_raw(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? gsm_o8[gsm_best[s]]:-1; }
+s32 gsm_hard_raw(s32 s) { return (u32)s<2 && (gsm_active & (1u<<s)) ? (gsm_best[s]==GSM_EXHARD ? 3:gsm_o8[gsm_best[s]]):-1; }
 void gsm_history(void)
 {
     s32 s,k;

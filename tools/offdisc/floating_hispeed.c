@@ -11,15 +11,42 @@ static struct {u32 live,dirty;} fhs;
 #else
 #define FHS_PREVIEW_GUARD
 #endif
+/* ReMOD FLOATING HI-SPEED: one cover (SUDDEN+/HIDDEN+) position for every
+ * song, like the green number. The native store is per song and only for
+ * song ids 0..98 (0x19b530 / 0x19b620), so added songs always restarted at
+ * the default. The position lives in launcher.cfg fhsc1..4 (SP 1P/2P, DP
+ * left/right; saved at the next music select through fhs.dirty). The native
+ * per-song store still runs and is used again when FHS is off. */
+#define FHC_COVER(s) (*(volatile short *)(unsigned long)(0x2b4bf0u-0x7690+2*(s)))
+static u32 fhc_on(u32 s){return remod_state[1] && *(volatile s32 *)(unsigned long)(0xf7f00+4*s)!=0;}
+static u32 fhc_profile(u32 s){return (fs_dp()?2:0)+s;}
+static void fhc_store(u32 p,s32 v)
+{
+ u32 h=v<0?0:v>320?320:(u32)v;
+ if(menu_control.options.cover[p]!=h){menu_control.options.cover[p]=h;fhs.dirty=1;}
+}
 unsigned long long fhs_restore_call(FS_ARGS)
 {
 #ifdef PLAY_LIFT
  lift_prepare();
 #endif
  FHS_PREVIEW_GUARD
- return fhs_restore_body(FS_PASS);
+ unsigned long long r=fhs_restore_body(FS_PASS);
+ for(u32 s=0;s<2;s++){
+  if(!fhc_on(s)){LOOP_PAD();continue;}
+  u32 p=fhc_profile(s);
+  if(menu_control.options.cover[p]<=320)FHC_COVER(s)=(short)menu_control.options.cover[p];
+  else fhc_store(p,FHC_COVER(s));
+  LOOP_PAD();
+ }
+ return r;
 }
-unsigned long long fhs_commit_call(FS_ARGS){FHS_PREVIEW_GUARD return fhs_commit_body(FS_PASS);}
+unsigned long long fhs_commit_call(FS_ARGS)
+{
+ FHS_PREVIEW_GUARD
+ if((u32)a<2 && fhc_on((u32)a))fhc_store(fhc_profile((u32)a),FHC_COVER((u32)a));
+ return fhs_commit_body(FS_PASS);
+}
 unsigned long long fhs_chart_call(FS_ARGS){unsigned long long r=fhs_chart_body(FS_PASS);bn_start();return r;}
 unsigned long long fhs_prime_call(FS_ARGS){unsigned long long r=fhs_prime_body(FS_PASS);bn_start();return r;}
 #define FHS_PASS(name) unsigned long long name##_call(FS_ARGS){return name##_body(FS_PASS);}

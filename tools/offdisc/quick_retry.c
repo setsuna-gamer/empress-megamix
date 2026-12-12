@@ -133,15 +133,44 @@ static u32 qr_ready_count;
 #define QR_READY_COUNT qr_ready_count
 #endif
 #define QR_READY_HOLD 118u
+/* Native START double tap (0x1f4cd8) toggles SUDDEN+ when the second press
+ * comes within 30 frames of the first. The native pre-song hold (phase 2)
+ * ends 8 frames after release (gp-0x7694+2s, +2 while held, -2 after), and
+ * phase 3 only waits while START is held, so the song started between the
+ * taps. Treat START as held for QR_RELEASE_WAIT frames after each release, in
+ * both phases: phase 2 keeps its hold timer up, phase 3 keeps the counter
+ * below 120. */
+#ifndef QUICK_RETRY_TEST
+#define QR_HOLD_TIMER(s) (*(volatile short *)(unsigned long)(0x2b4bf0u-0x7694+2*(s)))
+#else
+static short qr_hold_timer[2];
+#define QR_HOLD_TIMER(s) qr_hold_timer[s]
+#endif
+#define QR_RELEASE_WAIT 30u
+static unsigned char qr_release_age[2]={QR_RELEASE_WAIT,QR_RELEASE_WAIT};
 static void qr_hold_ready(void)
 {
     /* Normal play only: in the attract demo START leaves the demo, and
      * holding the intro then races its teardown (froze/crashed the EE). */
-    if(qr_phase()!=3 || qr_kind()!=4)return;
+    u32 phase=qr_phase();
+    if((phase!=2 && phase!=3) || qr_kind()!=4){
+        qr_release_age[0]=qr_release_age[1]=QR_RELEASE_WAIT;
+        return;
+    }
     u32 mask=qr_mask(),held=0;
     if(!mask)mask=3;
-    for(u32 s=0;s<2;s++){if(mask&(1u<<s))held|=qr_raw(s)&QR_START;LOOP_PAD();}
-    if(held && QR_READY_COUNT>QR_READY_HOLD)QR_READY_COUNT=QR_READY_HOLD;
+    for(u32 s=0;s<2;s++){
+        if(mask&(1u<<s)){
+            if(qr_raw(s)&QR_START)qr_release_age[s]=0;
+            else if(qr_release_age[s]<QR_RELEASE_WAIT)qr_release_age[s]++;
+            if(qr_release_age[s]<QR_RELEASE_WAIT){
+                held=1;
+                if(phase==2 && QR_HOLD_TIMER(s)<4)QR_HOLD_TIMER(s)=4;
+            }
+        }
+        LOOP_PAD();
+    }
+    if(phase==3 && held && QR_READY_COUNT>QR_READY_HOLD)QR_READY_COUNT=QR_READY_HOLD;
 }
 unsigned long long qr_play_call(FS_ARGS)
 {

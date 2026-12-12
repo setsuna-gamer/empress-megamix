@@ -457,7 +457,7 @@ REMOD_FOLDER = {0xfc030: 0x2401003b, 0xfc088: 0x3ac1003b, 0xfc0a8: 0x3bc1003b, 0
 # folder bars stay their own colour (EX-HARD CLEAR red, like INFINITAS): no yellow/red flash tint on folder rows
 # ...and ReMOD's own EX-HARD CLEAR bar: one steady frame (no yellow/orange alternation), its bar tinted red
 # (remod_exh_bar_hook / remod_exh_bar_done in songdb.S; the lettering is drawn before, untinted)
-REMOD_FOLDER_FLASH = {0xfc160: (0xac23f060, 0), 0xfc218: (0x10400062, 0)}
+REMOD_FOLDER_FLASH = {0xfc218: (0x10400062, 0)}
 # DETAIL OPTION values: black keys previous, white keys next, no wrap (remod_detail_value, mod_menu.c)
 REMOD_DETAIL = {0xe0a18: (0x92430164, 'remod_detail_value_hook', 2)}
 REMOD_EXH_BAR = {0xfc394: (JAL(0x12fdd0), 'remod_exh_bar_hook', 3), 0xfc39c: (0x1000009b, 'remod_exh_bar_done', 2)}
