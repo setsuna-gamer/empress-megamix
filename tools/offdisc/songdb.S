@@ -609,6 +609,38 @@ eighth_anim_hook:
         # Only reached by FUN_001f65d0's layout2 case. Keep native counter
         # strings/font/values; x420 clears the source gauge housing (ends416).
         # v0 is overwritten at the return site; all other live registers stay.
+        # single judge breakdown (FUN_001f6600), the join after the layout pick (0x1f66f4 `andi v0,a0,0xff`, its
+        # delay slot `move a1,zero` stays): with ReMOD, its layout fix for the 0x218 layout (s3 7 -> 0x20, s5 9 -> -16),
+        # then s3 -= 0x20 / s5 += 0x20 so the five rows rise and CBRK (s3 + 0x1aa + s5) stays (fast_slow.c jfs_draw)
+        .globl jfs_pos_hook
+jfs_pos_hook:
+        lui $2, %hi(remod_state + 4)
+        lw $2, %lo(remod_state + 4)($2)
+        beq $2, $zero, 9f
+        nop
+        li $2, 0x218
+        bne $20, $2, 1f
+        li $2, 7
+        bne $19, $2, 1f
+        li $2, 9
+        bne $21, $2, 1f
+        nop
+        li $19, 0x20
+        li $21, -16
+1:      lui $2, %hi(jfs_s5)
+        sw $21, %lo(jfs_s5)($2)
+        andi $2, $4, 0xff
+        lui $1, %hi(jfs_idx)
+        sw $2, %lo(jfs_idx)($1)
+        addiu $19, $19, -0x20
+        addiu $21, $21, 0x20
+        li $2, 1
+9:      lui $1, %hi(jfs_on)
+        sw $2, %lo(jfs_on)($1)
+        andi $2, $4, 0xff
+        j 0x1f66fc
+        nop
+
         .globl judge_pos_hook
 judge_pos_hook:
         li $20, 388
@@ -748,6 +780,26 @@ entry_hook:
         sw $2, 0x28($at)
 
         CCALL stat_hook, fold_stats     # 0x1918a4: folder stats (ctx, id, diff, grades, lamps = t0, rivals = t1)
+        CCALL ftl_hook, fold_total_lamp # 0x19190c: folder stats column 2, lamp rows (HARD CLEAR less EX-HARD)
+        CCALL exh_lamp_hook, exh_lamp_call      # 0x2111d0: FUN_00210d80's lamp read of a chart (EX-HARD count)
+        # 0x22ac78 (j): the folder stats panel's clear lamp rows -> lamp_rows_call (o = s4, x, y, alpha = s3,
+        # bright = fp); back to the rival rows at 0x22ad48, which set up their own s0..s7
+        .globl lamp_rows_hook
+lamp_rows_hook:
+        lw $5, -0x7cb4($28)
+        lw $4, -0x7c9c($28)
+        addu $5, $5, $4
+        lw $6, -0x7cb0($28)
+        lw $4, -0x7c98($28)
+        addu $6, $6, $4
+        move $4, $20
+        move $7, $19
+        SAVE
+        jal lamp_rows_call
+        move $8, $30
+        RESTORE
+        j 0x22ad48
+        nop
 
         # BPM panel FUN_00192ae0 (song s1 = $17): the game hid ids < 0 and > 98 (`bltz s1` at 0x192b3c, now
         # `j bpm_hook` with its delay slot andi s3 kept). -1 = nothing selected, 99..103 tutorials / folder rows,
@@ -2064,6 +2116,106 @@ sf_select_hook:
         ASSET_HOOK qr_decision_hook, qr_decision_call
         ASSET_HOOK qr_choice_hook, qr_choice_call
         ASSET_HOOK qr_continue_hook, qr_continue_call
+
+# ReMOD judge timing adjust per player (save_compact.c jt_*): ReMOD's hand-written
+# code keeps values in t registers across these sites, so save them all.
+        .macro JT_SAVE
+        addiu $29, $29, -0x90
+        sd $1, 0x0($29)
+        sd $3, 0x8($29)
+        sd $4, 0x10($29)
+        sd $5, 0x18($29)
+        sd $6, 0x20($29)
+        sd $7, 0x28($29)
+        sd $8, 0x30($29)
+        sd $9, 0x38($29)
+        sd $10, 0x40($29)
+        sd $11, 0x48($29)
+        sd $12, 0x50($29)
+        sd $13, 0x58($29)
+        sd $14, 0x60($29)
+        sd $15, 0x68($29)
+        sd $24, 0x70($29)
+        sd $25, 0x78($29)
+        sd $31, 0x80($29)
+        sd $2, 0x88($29)
+        SAVE
+        .endm
+        .macro JT_RESTORE
+        RESTORE
+        ld $1, 0x0($29)
+        ld $3, 0x8($29)
+        ld $4, 0x10($29)
+        ld $5, 0x18($29)
+        ld $6, 0x20($29)
+        ld $7, 0x28($29)
+        ld $8, 0x30($29)
+        ld $9, 0x38($29)
+        ld $10, 0x40($29)
+        ld $11, 0x48($29)
+        ld $12, 0x50($29)
+        ld $13, 0x58($29)
+        ld $14, 0x60($29)
+        ld $15, 0x68($29)
+        ld $24, 0x70($29)
+        ld $25, 0x78($29)
+        ld $31, 0x80($29)
+        ld $2, 0x88($29)
+        addiu $29, $29, 0x90
+        .endm
+        .macro JT_RESTORE_V0
+        RESTORE
+        ld $1, 0x0($29)
+        ld $3, 0x8($29)
+        ld $4, 0x10($29)
+        ld $5, 0x18($29)
+        ld $6, 0x20($29)
+        ld $7, 0x28($29)
+        ld $8, 0x30($29)
+        ld $9, 0x38($29)
+        ld $10, 0x40($29)
+        ld $11, 0x48($29)
+        ld $12, 0x50($29)
+        ld $13, 0x58($29)
+        ld $14, 0x60($29)
+        ld $15, 0x68($29)
+        ld $24, 0x70($29)
+        ld $25, 0x78($29)
+        ld $31, 0x80($29)
+        addiu $29, $29, 0x90
+        .endm
+        .globl jt_read_hook             # jal from 0xe0740 (a0 = side, set in its delay slot)
+jt_read_hook:
+        JT_SAVE
+        jal jt_read_call
+        nop
+        JT_RESTORE_V0
+        jr $31
+        nop
+        .globl jt_write_hook            # j from 0xe06b0 (leaf 0xe064c: a0 = block, a2 = value)
+jt_write_hook:
+        JT_SAVE
+        jal jt_write_call
+        nop
+        JT_RESTORE
+        jr $31
+        nop
+        .globl jt_play_hook             # j from 0xf511c (0xf7c00 written; t7 cleared in the delay slot)
+jt_play_hook:
+        JT_SAVE
+        jal jt_play_call
+        nop
+        JT_RESTORE
+        j 0xf5124
+        nop
+        .globl jt_auto_hook             # j from 0xf5434 (a0 = side, t1 = new offset)
+jt_auto_hook:
+        JT_SAVE
+        jal jt_auto_call
+        move $5, $9
+        JT_RESTORE
+        j 0xf5444
+        nop
 
         .globl player_note_timing_hook
 player_note_timing_hook:

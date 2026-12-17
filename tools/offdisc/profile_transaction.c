@@ -116,11 +116,15 @@ static int measure_poll(void *context,int *out){mp_transaction *t=context;*out=t
 #ifndef MP_COVERS
 #define MP_COVERS 7u
 #endif
+/* MP_JUDGE (8): per-player judge timing adjust for ReMOD (save_compact.c jt_*). */
+#ifndef MP_JUDGE
+#define MP_JUDGE 8u
+#endif
 static int editable(const mp_section *s)
 {
     return s->version==1 && ((s->type==MP_METADATA && !s->stride) ||
         ((s->type==MP_CHARTS || s->type==MP_SONGS) && s->stride==48) || (s->type==MP_GRAPHS && s->stride==80) ||
-        (s->type==MP_COVERS && s->stride==20) ||
+        (s->type==MP_COVERS && s->stride==20) || (s->type==MP_JUDGE && s->stride==4) ||
         (s->type==MP_NATIVE && s->stride==1));
 }
 static int guard_section(void *context,mp_u64 index,const mp_section *old)

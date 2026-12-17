@@ -223,6 +223,94 @@ unsigned long long cv_write_call(unsigned long long a,unsigned long long b,unsig
     ps_copy(cv_pending[i],key,CV_STRIDE);if(i==cv_pending_n)cv_pending_n++;
     return 0;
 }
+/* Judge timing adjust: the native option value (signed byte *(0x7945b4)+0x97,
+ * -100..100 = 1/20 frame, set by the system options) is the base for every
+ * player, and ReMOD's DETAIL item is each player's own adjustment on top of it.
+ * The adjustments live in an optional MP_JUDGE section (entry: side, value,
+ * JT_REL, spare); a missing side is 0. Entries without JT_REL come from the
+ * build where the byte was 1P's value and the entry 2P's absolute value: they
+ * read as value - base, so the timing that plays stays the same. ReMOD's DETAIL
+ * item read (0xe0740) / write (0xe06b0), its per-play copy to 0xf7c00 /
+ * 0xf7c04 (0xf511c) and its automatic adjust (0xf5434, accumulators made per
+ * side by build_vdisc.py) call these (songdb.S jt_*_hook); none of them touch
+ * the base. DP (one player on both sides, 0x7a3290) plays 1P's adjustment on
+ * both sides. */
+#ifndef MP_JUDGE
+#define MP_JUDGE 8u
+#endif
+#define JT_STRIDE 4u
+#define JT_REL 1u
+#define JT_DP() (*(volatile u32 *)(unsigned long)0x7a3290u!=0)
+#define JT_BLOCK(side) (((u32 (*)(u32))0xe05fcu)(side))
+static u8 jt_pending[2][JT_STRIDE];
+static u32 jt_pending_on;   /* bit per side */
+static s32 jt_clamp(s32 v){return v>100?100:v<-100?-100:v;}
+static s32 jt_base(void)
+{
+    s32 v=*(volatile signed char *)(unsigned long)(*(volatile u32 *)(unsigned long)0x7945b4u+0x97u);
+    return v>=-100 && v<=100?v:0;   /* like ReMOD: out of range plays as 0 */
+}
+static void jt_flush(void)
+{
+    if(!pg_busy())for(u32 s=0;s<2;s++){
+        if(jt_pending_on>>s&1){pd_store(MP_JUDGE,JT_STRIDE,1,2,jt_pending[s]);jt_pending_on&=~(1u<<s);}
+        LOOP_PAD();
+    }
+}
+static s32 jt_value(u32 side)
+{
+    u8 key[1];const u8 *r;
+    key[0]=(u8)side;jt_flush();
+    r=jt_pending_on>>side&1?jt_pending[side]:pd_lookup(MP_JUDGE,JT_STRIDE,key,1);
+    if(!r)return 0;
+    return r[2]&JT_REL?jt_clamp((signed char)r[1]):jt_clamp((signed char)r[1]-jt_base());
+}
+static void jt_store(u32 side,s32 v)
+{
+    u8 e[JT_STRIDE]={0,0,JT_REL,0};
+    e[0]=(u8)side;e[1]=(u8)jt_clamp(v);jt_flush();
+    if(pg_busy()){ps_copy(jt_pending[side],e,JT_STRIDE);jt_pending_on|=1u<<side;}
+    else pd_store(MP_JUDGE,JT_STRIDE,1,2,e);
+}
+/* After a load (the native byte is loaded too): turn entries of the older
+ * build into adjustments now, before the base can be changed. */
+static void jt_migrate(void)
+{
+    for(u32 s=0;s<2;s++){
+        u8 key[1],e[JT_STRIDE];const u8 *r;
+        key[0]=(u8)s;r=pd_lookup(MP_JUDGE,JT_STRIDE,key,1);
+        if(r && !(r[2]&JT_REL)){
+            e[0]=(u8)s;e[1]=(u8)jt_clamp((signed char)r[1]-jt_base());e[2]=JT_REL;e[3]=0;
+            pd_store(MP_JUDGE,JT_STRIDE,1,2,e);
+        }
+        LOOP_PAD();
+    }
+}
+/* 0xe0740: the DETAIL item value of side a0 (ReMOD range-checks it). */
+s32 jt_read_call(u32 side){return jt_value(side&1);}
+/* 0xe06b0: write of ReMOD's option block a0 (0xe05fc(side)), value a2. */
+void jt_write_call(u32 block,u32 type,s32 v)
+{
+    (void)type;
+    jt_store(block==JT_BLOCK(1),(signed char)v);
+}
+/* 0xf511c: the offsets ReMOD applies to each side this play. */
+void jt_play_call(void)
+{
+    s32 b=jt_base(),a=jt_clamp(b+jt_value(0)),c=JT_DP()?a:jt_clamp(b+jt_value(1));
+    *(volatile s32 *)(unsigned long)0xf7c00u=a;*(volatile s32 *)(unsigned long)0xf7c04u=c;
+}
+/* 0xf5434: side a0's automatic adjust moved its offset (0xf7c00+4*side) to v;
+ * keep the base and store the rest as that player's adjustment. */
+void jt_auto_call(u32 side,s32 v)
+{
+    side&=1;
+    if(JT_DP()){
+        *(volatile s32 *)(unsigned long)0xf7c00u=v;*(volatile s32 *)(unsigned long)0xf7c04u=v;
+        jt_store(0,v-jt_base());jt_store(1,v-jt_base());return;
+    }
+    jt_store(side,v-jt_base());
+}
 static int pc_load_section(void *context,mp_u64 index,const mp_section *s)
 {
     pc_job_t *j=context;(void)index;
@@ -349,13 +437,14 @@ static s32 pc_finish(s32 error)
             ps_apply_native(records,count,j->native);
             ps_load_start(ps_aggregate());for(s32 i=0;i<16;i++){ps_load_object(ps_aggregate(),i);LOOP_PAD();}ps_load_finish();
             pc_domains_free(pc_domains);pc_domains=j->domains;j->domains=0;
+            jt_migrate();
         }
         ps_apply_native(records,count,0);ps_apply_imports(records,count);ps_baseline(j->native,records,count);
         if(ps_base)free_(ps_base);ps_base=ps_pending_base;ps_base_n=ps_pending_base_n;ps_pending_base=0;ps_pending_base_n=0;
         ps_copy(ps_native_tracked,ps_pending_tracked,124);ps_copy(pc_uuid,info->uuid,16);pc_sequence=info->sequence;pc_selected=1;
         ps_after_play=0;save_diag.records=count;save_diag.committed=save_diag.revision;
     }
-    pc_job_free();pg_flush();cv_flush();if(ps_snapshot){free_(ps_snapshot);ps_snapshot=0;}ps_snapshot_n=0;ps_packed=0;
+    pc_job_free();pg_flush();cv_flush();jt_flush();if(ps_snapshot){free_(ps_snapshot);ps_snapshot=0;}ps_snapshot_n=0;ps_packed=0;
     if(ps_pending_base){free_(ps_pending_base);ps_pending_base=0;}ps_pending_base_n=0;
     save_diag.error=pc_error(error);save_diag.phase=0;ps_reset_native_io(save_diag.error);return 1;
 }

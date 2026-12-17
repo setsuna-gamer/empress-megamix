@@ -343,9 +343,36 @@ static u32 fs_counts_ready(u32 side)
 /* These callbacks are reached only when the NATIVE judge breakdown is drawn.
  * Keep its display-option/mode/side gating, and use its actual x/y rather
  * than the independently movable judgement-word HUD origin. */
+/* ReMOD judge display (the single judge breakdown, FUN_001f6600): with ReMOD the five rows move up 0x20 and
+ * FAST (blue) / SLOW (red) rows go between POOR and CBRK, as the later ReMOD does. jfs_pos_hook (0x1f66f4, after
+ * the layout pick) records the layout's y offset s5 and label set (0 full, 1 two letters, others none) and moves
+ * s3 / s5 so the native rows rise while CBRK stays. Counts = ReMOD's (0xf9710 + side*8: FAST, SLOW; DP adds both
+ * sides, like its TIMING STATUS), zeroed while the side has no judgement yet (retry). */
+u32 jfs_on,jfs_idx;s32 jfs_s5;
+static void jfs_draw(u32 side,s32 x,s32 cbrk,unsigned long long ninth)
+{
+    static const char *const label[2][2]={{"  FAST","  SLOW"},{"FA","SL"}},*const pad[2]={"      ","  "};
+    volatile u32 *c=(volatile u32 *)(unsigned long)0xf9710u;
+    u32 dp=fs_word(0x7a3290)!=0,t=0,k,v,n;char line[24];
+    if(side>1)return;
+    for(k=0;k<5;k++){t+=fs_word(0x7a3300+side*0x90+k*4);LOOP_PAD();}
+    if(!t){c[side*2]=c[side*2+1]=0;if(dp)c[(side^1)*2]=c[(side^1)*2+1]=0;}
+    for(k=0;k<2;k++){
+        const char *l=jfs_idx<2?label[jfs_idx][k]:"",*q=jfs_idx<2?pad[jfs_idx]:"";
+        s32 y=cbrk-0x20-jfs_s5+(jfs_s5>>1)+(s32)k*12;
+        v=c[side*2+k]+(dp?c[(side^1)*2+k]:0);if(v>9999)v=9999;
+        for(n=0;q[n];n++){line[n]=q[n];LOOP_PAD();}
+        line[n++]=' ';line[n++]=':';line[n++]=' ';
+        line[n++]=(char)('0'+v/1000);line[n++]=(char)('0'+v/100%10);line[n++]=(char)('0'+v/10%10);line[n++]=(char)('0'+v%10);line[n]=0;
+        fs_native_small_text((unsigned long long)(unsigned long)l,k?4:1,(unsigned long long)x,(unsigned long long)y,100,0,0,0,ninth);
+        fs_native_small_text((unsigned long long)(unsigned long)line,0,(unsigned long long)x,(unsigned long long)y,100,0,0,0,ninth);
+        LOOP_PAD();
+    }
+}
 unsigned long long fs_counts_single(FS_ARGS,unsigned long long ninth,unsigned long long side)
 {
     u32 draw=fs_counts_ready((u32)side);
+    if(jfs_on)jfs_draw((u32)side,(s32)c,(s32)d,ninth);
     unsigned long long r=fs_native_small_text(a,b,c,d+(draw?4:0),e,f,g,h,ninth);
     if(draw){
         s32 native_layout=fs_layout(),width=(native_layout==1 || native_layout==4 || native_layout==5)?50:90;

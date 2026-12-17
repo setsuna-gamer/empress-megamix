@@ -394,9 +394,14 @@ are unavailable. Differences from ReMOD on a normal EMPRESS disc:
 
 - The EX-HARD CLEAR folder sits between FULL COMBO and HARD CLEAR and lists added songs too.
   EX-HARD clears show a yellow/red flashing lamp; ASSIST EASY clears give ASSIST CLEAR.
-- Timing is one value for both players.
+  The EXTREME VIEW folder clear stats also show an EX-HARD CLEAR row (not counted in HARD CLEAR).
+- Timing: the game's own option (system options) is the base for everyone, and
+  ReMOD's DETAIL value is each player's (1P / 2P) adjustment on top of it.
+  Auto adjust changes only that player's adjustment. DP uses one adjustment.
 - On DETAIL OPTION the turntable picks the item and the keys change its value:
   black keys move up, white keys move down. Values stop at the top and bottom.
+- The judge breakdown (judge display) also shows FAST / SLOW counts between POOR
+  and CBRK (ReMOD's counts).
 - Gauge Auto Shift also covers EX-HARD and ASSIST EASY; it is inactive on HAZARD.
 - FLOATING hi-speed with SUDDEN+, HIDDEN+ or LIFT: press SELECT during play to
   choose what START+turntable changes, the shutter/lift position (green number

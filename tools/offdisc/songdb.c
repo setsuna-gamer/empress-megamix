@@ -379,6 +379,38 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
 
 #include "song_window.c"
 
+/* EX-HARD CLEAR row of the folder stats panel (EXTREME VIEW, ReMOD only): EX-HARD = HARD CLEAR (lamp 5) with save
+ * +0x1b bit 7. Counted out of the HARD CLEAR row, so the seven rows add up to the six native ones. fold_exh[0] = this
+ * folder (column 1, fold_stats), fold_exh[1] = all (column 2, the HARD CLEAR folder's list, fold_total_lamp) */
+static s32 fold_exh_n;
+s32 fold_exh[2];
+#define g_lamp_of_rec ((s32 (*)(u8 *))0x19ce90)          /* FUN_0019ce90(save record): clear lamp */
+
+/* jal site 0x2111d0 in FUN_00210d80: the game's lamp read of each chart it counts */
+s32 exh_lamp_call(u8 *rec)
+{
+    s32 l = g_lamp_of_rec(rec);
+    if (l == 5 && (rec[0x1b] & 0x80)) fold_exh_n++;
+    return l;
+}
+
+/* jal site 0x19190c: column 2 lamp rows (folders 0x1f..0x24); HARD CLEAR (0x20) less its EX-HARD charts */
+s32 fold_total_lamp(u8 *ctx, s32 id, s32 diff)
+{
+    s32 n = fold_total(ctx, id, diff), e = 0, i, m;
+    u8 *l = ctx + 72000 + 1000, *sv;                  /* the game's HARD CLEAR list (FUN_00210d80: 0x11940 + 1000) */
+    if (id != 0x20 || !remod_state[1]) return n;
+    m = I32(l + 4);
+    for (i = 0; i < m && i < 495; i++) {
+        sv = save_rec((s8)l[0x1f8 + i], I32(ctx + 0x20724), (s8)l[9 + i]);
+        if (sv && sv[0xf] >> 5 == 5 && (sv[0x1b] & 0x80)) e++;
+        LOOP_PAD();
+    }
+    if (e > n) e = n;
+    fold_exh[1] = e > 999 ? 999 : e;
+    return n - e;
+}
+
 /* one chart into the folder stats, as FUN_00210d80 counts it: DJ level (9 = NO PLAY -> 8), clear lamp (7 -> 6,
  * 0 -> 1, stored from the end), against the rival (riv 0..9 one rival, 10 all; per-song score arrays [5][99]: EMPRESS
  * songs only, s = -1 for added songs) win 0 / lose 1 / unplayed 2 */
@@ -401,7 +433,17 @@ static void tally(u8 *ctx, s32 s, s32 d, u8 *sv, s32 riv, s32 *grade, s32 *lamp,
     if (u < 2 && l == 0) u = 2;
     grade[g]++;
     lamp[6 - l6]++;
+    if (l == 5 && (sv[0x1b] & 0x80)) fold_exh_n++;
     if (u < 3) rv[u]++;
+}
+
+static void fold_exh_split(s32 *lamp)
+{
+    s32 e = remod_state[1] ? fold_exh_n : 0;
+    if (lamp[1] < 0) e = 0;                             /* the game's -1s (nothing counted) */
+    if (e > lamp[1]) e = lamp[1];
+    lamp[1] -= e;
+    fold_exh[0] = e > 999 ? 999 : e;
 }
 
 /* jal site 0x1918a4: folder stats panel FUN_00210d80(ctx, id, diff, grades[9], lamps[6], rivals[3]). The game counts
@@ -414,14 +456,16 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
 #endif
     pool_t *p = pool_of(ctx, 0);
     s32 vf = vf_of(id), d = dix(diff), smode = I32(ctx + 0x20724), dp = I32(ctx + 0x20728), riv, i, k, e;
+    fold_exh_n = 0;
     g_stats(ctx, id, diff, grade, lamp, rv);
-    if (vf < 0 || !p || !I32(ctx + 0x2072c)) return;
+    if (vf < 0 || !p || !I32(ctx + 0x2072c)) { fold_exh_split(lamp); return; }
     riv = rival_idx() - 2;
     if (vf < VF_LEVEL) {                                /* our folder: its EMPRESS songs from the song list */
         s32 m = I32(ctx + 4);
         u8 emp_bits[FIRST];
         sf_emp_bits(ctx, emp_bits);
         for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
+        fold_exh_n = 0;
         for (i = 0; i < m; i++) {
             s32 s = ctx[0x1f8 + i], ed = ctx[9 + i];
             if (s < FIRST && sdb.emp_fold[s] == vf && ed == sf_fallback_diff(emp_bits[s], d))
@@ -432,6 +476,7 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
     if (vf == VF_EXH) {                               /* the game knows nothing of this folder */
         u8 *l = exh_list(ctx);
         for (i = 0; i < 9; i++) { grade[i] = 0; if (i < 6) lamp[i] = 0; if (i < 3) rv[i] = 0; LOOP_PAD(); }
+        fold_exh_n = 0;
         for (i = 0; l && i < I32(l + 4); i++) {
             s32 s = l[0x1f8 + i], ed = l[9 + i];
             if (s < FIRST) tally(ctx, s, ed, save_rec(s, smode, ed), riv, grade, lamp, rv);
@@ -452,6 +497,7 @@ void fold_stats(u8 *ctx, s32 id, s32 diff, s32 *grade, s32 *lamp, s32 *rv)
         }
         LOOP_PAD();
     }
+    fold_exh_split(lamp);
     for (i = 0; i < 9; i++) {                           /* the panel has 3 digits */
         if (grade[i] > 999) grade[i] = 999;
         if (i < 6 && lamp[i] > 999) lamp[i] = 999;
@@ -497,8 +543,12 @@ void tint_body(u8 *entry, u16 *rect, u8 *params);                  /* songdb.S: 
  * (t3 + stack+0 > 100) and without the black edge the native lettering has.
  * Draw it here instead: the same glyphs and colours (ReMOD's flash colour, then
  * its grey band clipped to the top rows), a 1px black outline behind them, and
- * a half-width hyphen. ReMOD saved a0..t3 at 0xff074, the caller's stack+0 at
- * 0xff094 and the flash bit at 0xff098; frame = the caller's stack arguments.
+ * a half-width hyphen. The outline is drawn in the 4 axis directions only, at 30%
+ * opacity (the 8th argument): the FONT452 glyphs have 1px gaps, which a solid
+ * 1px black outline fills, so it reads far thicker than the native lettering's
+ * soft edge (EXTREME VIEW); diagonals add up to a black box around the label.
+ * ReMOD saved a0..t3 at 0xff074, the caller's stack+0 at 0xff094 and the flash
+ * bit at 0xff098; frame = the caller's stack arguments.
  * The same layer draws earlier sprites in front, so the outline goes last. */
 #define EXL_DRAW ((void (*)(u32,s32,s32,s32,s32,s32,s32,s32,s32,s32,const void *,s32))0x12fdd0)
 #define EXL_SAVED(i) (*(volatile s32 *)(unsigned long)(0xff074u+4u*(i)))
@@ -506,7 +556,7 @@ void exh_label_call(u8 *frame)
 {
     static const u32 glyph[3]={0x1c4011au,0x1c4018cu,0x1c40054u};   /* E X - */
     static const s8 gx[3]={-24,-14,-5},gw[3]={100,100,50};       /* 「EX-HARD」と続けて読める間隔（文字間 約 1.5px、ハイフンが H に重ならない） */
-    static const s8 ox[8]={-1,1,0,0,-1,1,-1,1},oy[8]={0,0,-1,1,-1,-1,1,1};
+    static const s8 ox[4]={-1,1,0,0},oy[4]={0,0,-1,1};
     s32 x=EXL_SAVED(1),y=EXL_SAVED(2),sy=EXL_SAVED(4),t1=EXL_SAVED(5),t2=EXL_SAVED(6),alpha=EXL_SAVED(7);
     s32 normal=*(volatile s32 *)(unsigned long)0xff094u,layer=*(s32 *)(frame+8),flags=*(s32 *)(frame+0x18);
     const void *rect=(const void *)(unsigned long)*(u32 *)(frame+0x10);
@@ -517,10 +567,50 @@ void exh_label_call(u8 *frame)
     set_tint(0x606060);
     for(i=0;i<3;i++){EXL_DRAW(glyph[i],x+gx[i],y,gw[i],sy,t1,t2,alpha,100,layer,band,flags);LOOP_PAD();}
     set_tint(0);
-    for(i=0;i<3;i++)for(k=0;k<8;k++){
-        EXL_DRAW(glyph[i],x+gx[i]+ox[k],y+oy[k],gw[i],sy,t1,t2,alpha,normal,layer,rect,flags);LOOP_PAD();}
+    for(i=0;i<3;i++)for(k=0;k<4;k++){
+        EXL_DRAW(glyph[i],x+gx[i]+ox[k],y+oy[k],gw[i],sy,t1,t2,alpha*3/10,normal,layer,rect,flags);LOOP_PAD();}
     set_tint(0x808080);
     *(volatile u32 *)(unsigned long)0xff09cu=*(u32 *)(frame+0x10);       /* ReMOD restores stack+0x10 from here */
+}
+
+/* Folder stats panel (EXTREME VIEW), its clear lamp rows (FUN_0022a8c0, its loop at 0x22ac78, replaced): the native six
+ * rows (FULL COMBO, HARD CLEAR, CLEAR, EASY CLEAR, ASSIST CLEAR, NO CLEAR; label sprite 0x261540[i] at x + 0x261560[i],
+ * this folder at x + 0x55, all at x + 0x78, 14px apart), with EX-HARD CLEAR between FULL COMBO and HARD CLEAR when
+ * ReMOD is in (fold_exh). o = the panel (s4), alpha = s3, bright = fp, x / y = the rows' origin.
+ * Its label: the HARD CLEAR sprite with "EX" cut from the panel's own label sprites (same lettering): E from EASY CLEAR
+ * (0xa3), X from EX SCORE (0xad). No hyphen ("EXHARD CLEAR"): with one the row stood out left of the panel. A piece = the sprite drawn at x + dx[1] + at[k], clipped
+ * to [left, left + width) of its draw x (the native rect 0x2a9d98 = whole screen, so its y range is kept). These
+ * sprites start their first letter 1.5px right of the draw x; a letter is 5.5px wide, 2px apart. */
+#define FSP_NUM ((void (*)(u8 *,s32,s32,s32,s32,s32))0x21c4f0)
+void lamp_rows_call(u8 *o,s32 x,s32 y,s32 alpha,s32 bright)
+{
+    static const s8 ord[7]={0,-1,1,2,3,4,5};
+    static const s8 piece[2][4]={{(s8)0xa3,-15,0,8},{(s8)0xad,-13,6,7}};   /* sprite, at, left, width */
+    const u32 *spr=(const u32 *)(unsigned long)0x261540u;
+    const s32 *dx=(const s32 *)(unsigned long)0x261560u;
+    const short *rect=(const short *)(unsigned long)0x2a9d98u;   /* lui 0x2b + addiu -0x6268 */
+    s32 flags=I32(o+0xc)-1,r,i,k,v0,v1;
+    for(r=0;r<7;r++){
+        i=ord[r];
+        if(i<0){
+            if(!remod_state[1])continue;
+            EXL_DRAW(spr[1],x+dx[1],y,100,100,0,0,alpha,bright,2,rect,flags);
+            for(k=0;k<2;k++){
+                s32 at=x+dx[1]+piece[k][1];
+                short clip[4]={(short)(at+piece[k][2]),rect[1],(short)piece[k][3],rect[3]};
+                EXL_DRAW((u8)piece[k][0],at,y,100,100,0,0,alpha,bright,2,clip,flags);
+                LOOP_PAD();
+            }
+            v0=fold_exh[0];v1=fold_exh[1];
+        }else{
+            EXL_DRAW(spr[i],x+dx[i],y,100,100,0,0,alpha,bright,2,rect,flags);
+            v0=I32(o+0x158+4*i);v1=I32(o+0x11c+4*i);
+        }
+        FSP_NUM(o+0x14,v0,x+0x55,y,alpha,3);
+        FSP_NUM(o+0x14,v1,x+0x78,y,alpha,3);
+        y+=14;
+        LOOP_PAD();
+    }
 }
 
 #include "eighth_hud.c"

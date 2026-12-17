@@ -395,9 +395,13 @@ ReMODを入れていない場合、これらの機能は使えません。
 
 - EX-HARD CLEARフォルダはFULL COMBOとHARD CLEARの間にあり、追加曲も入ります。
   EX-HARDでクリアすると黄・赤の点滅ランプ、ASSIST EASYでのクリアはASSIST CLEARになります。
-- 判定タイミングは両プレイヤー共通です。
+  EXTREME VIEW のフォルダのクリア状況にも EX-HARD CLEAR の行があります（HARD CLEAR の数には含みません）。
+- 判定タイミング: ゲーム本体のオプションの値が全体の標準値で、ReMOD の DETAIL の値は
+  1P / 2P それぞれの、標準値に対する個別調整です。自動調整はそのプレイヤーの個別調整だけを変えます。
+  DP では個別調整は左右共通の 1 つです。
 - DETAIL OPTIONでは、ターンテーブルで項目を選び、鍵盤で値を変えます。
   黒鍵で上、白鍵で下に移動し、一番上・一番下で止まります（ループしません）。
+- 判定内訳（JUDGE 表示）に FAST / SLOW の数も出ます（POOR と CBRK の間、ReMOD の数え方）。
 - Gauge Auto ShiftはEX-HARD・ASSIST EASYでも働きます。HAZARDでは働きません。
 - FLOATINGハイスピードでSUDDEN+・HIDDEN+・LIFTを使っているとき、プレイ中にSELECTを
   押すと、START＋ターンテーブルで変えるものを、シャッター／LIFTの位置（緑数字を維持、

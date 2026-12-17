@@ -132,7 +132,11 @@ HOOKS = {0x1896d0: (0x27bdff90, 'j', 'menu_draw_hook'), 0x1896d4: (0xffbf0050, N
          0x2113c0: (J(0x2118b0), 'j', 'fo_hook'),
          # Display/summary counters need the whole folder, not the native view.
          **{va: (JAL(0x2113b0), 'jal', 'ft_hook') for va in
-            (0x192eb8, 0x1918e0, 0x19190c, 0x191930, 0x191944, 0x191958)},
+            (0x192eb8, 0x1918e0, 0x191930, 0x191944, 0x191958)},
+         # EXTREME VIEW folder stats: EX-HARD CLEAR row (ReMOD). Column 2 lamp rows, the game's lamp read while it
+         # counts a folder, and the lamp rows' drawing loop (back at 0x22ad48)
+         0x19190c: (JAL(0x2113b0), 'jal', 'ftl_hook'), 0x2111d0: (JAL(0x19ce90), 'jal', 'exh_lamp_hook'),
+         0x22ac78: (0x8f85834c, 'j', 'lamp_rows_hook'),
          # More than three MUSIC NUMBER digits: reuse the native font/space.
          0x193a34: (0x3463851f, 'j', 'song_count_hook'), 0x193a38: (0x00720018, None, None),
          # Music-select update: synchronize the scene/wheel cursor before input.
@@ -257,6 +261,9 @@ for _va,_original,_name in (
     HOOKS[_va+4]=(_original[1],None,None)
 # Music-select construction clears abandoned FREE sessions before any option UI.
 HOOKS[0x153fec]=(JAL(0x1003f0),'jal','gsm_menu_hook')
+# ReMOD judge display: FAST / SLOW rows in the single judge breakdown (songdb.S jfs_pos_hook, fast_slow.c jfs_draw)
+HOOKS[0x1f66f4]=(0x308200ff,'j','jfs_pos_hook')
+HOOKS[0x1f66f8]=(0x0000282d,None,None)
 HOOKS[0x1a112c]=(JAL(0x204980),'jal','gsm_count_hook')
 HOOKS[0x1a1154]=(JAL(0x204920),'jal','gsm_sample_hook')
 # The same RESULT transfer copies three cumulative-score and three rate curves.
@@ -474,6 +481,16 @@ REMOD_DETAIL = {0xe0a18: (0x92430164, 'remod_detail_value_hook', 2)}
 REMOD_EXH_BAR = {0xfc394: (JAL(0x12fdd0), 'remod_exh_bar_hook', 3), 0xfc39c: (0x1000009b, 'remod_exh_bar_done', 2)}
 # EX-HARD CLEAR lamp label in the song panel: "EX-" with a black outline and a short hyphen (exh_label_call)
 REMOD_EXH_LABEL = {0xff588: (0x3c010010, 'exh_label_hook', 2)}
+# 判定タイミング調整（save_compact.c の jt_*、songdb.S の jt_*_hook）: 本体オプションの値を全体の標準値とし、
+# ReMOD の DETAIL は 1P/2P それぞれの個別調整。DETAIL の読み出し・書き込み、プレイごとの 0xf7c00 / 0xf7c04 への写し
+# （標準値＋個別値）、自動調整の保存（個別値として）
+REMOD_JUDGE = {0xe0740: (0x3c020079, 'jt_read_hook', 3), 0xe06b0: (0x3c020079, 'jt_write_hook', 2),
+               0xf511c: (0xaf227c04, 'jt_play_hook', 2), 0xf5434: (0xac697c04, 'jt_auto_hook', 2)}
+# 上の差し替えの遅延スロットなど: 0xe0744 は a0 = 側、0xe0748 / 0xe06b4 は読み出しを消す。
+# 自動調整の作業領域（0xf7c28 / 0xf7c30）と書き込み先（0xf7c00）を側ごとに（v1 = 0xf0000 + 側*4）
+REMOD_JUDGE_WORDS = {0xe0744: (0x8c4245b4, 0x00a0202d), 0xe0748: (0x80420097, 0),
+                     0xe06b4: (0x8c4245b4, 0), 0xf534c: (0x00621021, 0x00621821),
+                     0xf5350: (0x8c417c10, 0x8c617c10)}
 REMOD_ROW_IDS = {0xfc108: (0x2a210064, 0x2a21007d), 0xfc118: (0x28610066, 0x2861007f),
                  0xfc124: (0x24030065, 0x2403007e), 0xfc130: (0x8c630468, 0x8c630404)}
 LAMP_RANGE = (0x187000, 0x197000)                # music-select scene: every byte access at offset 0x6e8
@@ -1026,8 +1043,8 @@ def main():
         lines += ['L %x 2a210063 %08x' % (va, J(syms[sym])), 'L %x 1020002a 00000000' % (va + 4)]
     for va, w in sorted(REMOD_FOLDER.items()):lines.append('L %x %08x %08x' % (va, w, w & 0xffff0000 | EXH_FOLDER))
     for va, (o, n) in sorted(REMOD_ROW_IDS.items()):lines.append('L %x %08x %08x' % (va, o, n))
-    for va, (o, n) in sorted(REMOD_FOLDER_FLASH.items()):lines.append('L %x %08x %08x' % (va, o, n))
-    for va, (o, sym, op) in sorted({**REMOD_EXH_BAR, **REMOD_DETAIL, **REMOD_EXH_LABEL}.items()):lines.append('L %x %08x %08x' % (va, o, op << 26 | syms[sym] >> 2))
+    for va, (o, n) in sorted({**REMOD_FOLDER_FLASH, **REMOD_JUDGE_WORDS}.items()):lines.append('L %x %08x %08x' % (va, o, n))
+    for va, (o, sym, op) in sorted({**REMOD_EXH_BAR, **REMOD_DETAIL, **REMOD_EXH_LABEL, **REMOD_JUDGE}.items()):lines.append('L %x %08x %08x' % (va, o, op << 26 | syms[sym] >> 2))
     if args.export_reference:reference.export(args.export_reference)
     open(os.path.join(out, 'vdisc.txt'), 'w').write('\n'.join(lines) + '\n')
     print('runtime %d bytes at %x (block %d KB), conf %x, sdb %x, %d jal sites, %d words'
