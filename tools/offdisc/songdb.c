@@ -95,10 +95,25 @@ static __attribute__((noinline)) pool_t *pool_of(u8 *ctx, int make)
     return &sdb.pools[i];
 }
 
+/* DJ LEVEL folders (ids 0x16..0x1d, the game's lists ctx + 63000 + g * 1000 for save grade g = +0xb >> 4) and clear
+ * lamp folders (ids 0x1f..0x24 = FULL COMBO, HARD, CLEAR, EASY, ASSIST, NO CLEAR, lists ctx + 72000 + i * 1000; lamp
+ * +0xf >> 5: 7/6 -> 0, 5..2 -> 6 - lamp, 1/0 -> 5, like FUN_00213550). The game lists EMPRESS songs only; added songs
+ * are counted here. Their counts live outside pool_t (shared with the launcher, whose layout stays). */
+#define VF_GRADE NVF
+#define VF_LAMP (VF_GRADE + 8)
+#define NVFX (VF_LAMP + 6)
+static u16 vfx_cnt[NPOOL][NVFX - NVF];
+static u8 vfx_mask[NPOOL][NVFX - NVF];
+static s32 lamp_folder(s32 l) { return l >= 6 ? 0 : l >= 2 ? 6 - l : 5; }
+static u16 *vf_cnt(pool_t *p, s32 vf, s32 d) { return vf < NVF ? &p->cnt[vf][d] : &vfx_cnt[p - sdb.pools][vf - NVF]; }
+static u8 *vf_mask(pool_t *p, s32 vf, s32 d) { return vf < NVF ? &p->mask[vf][d] : &vfx_mask[p - sdb.pools][vf - NVF]; }
+
 /* virtual folder of a music-select folder id, -1 = the game's alone */
 static s32 vf_of(s32 id)
 {
     if (id == 0) return VF_ALL;
+    if (id >= 0x16 && id <= 0x1d) return VF_GRADE + id - 0x16;
+    if (id >= 0x1f && id <= 0x24) return VF_LAMP + id - 0x1f;
     if ((u32)(id - FOLD0) < NFOLD) return id - FOLD0;
     if (id >= 3 && id <= 14) return VF_LEVEL + id - 3;
     if (id >= 15 && id <= 21) return VF_ALPHA + id - 15;
@@ -107,7 +122,7 @@ static s32 vf_of(s32 id)
     return -1;
 }
 
-static s32 one_list(s32 vf) { return (vf >= VF_LEVEL && vf < VF_ALPHA) || vf == VF_NOPLAY || vf == VF_EXH; }
+static s32 one_list(s32 vf) { return (vf >= VF_LEVEL && vf < VF_ALPHA) || vf == VF_NOPLAY || vf >= VF_EXH; }
 
 /* ReMOD's EX-HARD list of EMPRESS songs for a context (four 0x400 slots below
  * 0x100000, keyed by context at +0x3e8; native LIST layout), 0 = none */
@@ -136,6 +151,8 @@ static u8 *game_list(u8 *ctx, s32 vf, s32 d)
     if (vf < VF_ALPHA) return ctx + 16000 + (vf - VF_LEVEL) * LIST;
     if (vf < VF_NOPLAY) return ctx + 28000 + (vf - VF_ALPHA) * 5000 + d * LIST;
     if (vf == VF_EXH) return exh_list(ctx);
+    if (vf >= VF_LAMP) return ctx + 72000 + (vf - VF_LAMP) * LIST;
+    if (vf >= VF_GRADE) return ctx + 63000 + (vf - VF_GRADE) * LIST;
     return ctx + 88000;
 }
 
@@ -219,6 +236,8 @@ static s32 in_vf(pool_t *p, s32 k, s32 d, s32 vf, s32 diff, s32 dp, s32 mode)
     }
     if (vf < VF_NOPLAY) return d == diff && alpha(rec[0]) == vf - VF_ALPHA;
     if (vf == VF_EXH) { u8 *sv = slot_save(k, mode, d); return sv[0xf] >> 5 == 5 && (sv[0x1b] & 0x80); }
+    if (vf >= VF_LAMP) return lamp_folder(slot_save(k, mode, d)[0xf] >> 5) == vf - VF_LAMP;
+    if (vf >= VF_GRADE) return slot_save(k, mode, d)[0xb] >> 4 == vf - VF_GRADE;
     return slot_save(k, mode, d)[0xb] >> 4 == 9;
 }
 
@@ -254,6 +273,7 @@ void fold_build(u8 *ctx)
     window_reset();
     for (vf = 0; vf < NVF; vf++)
         for (d = 0; d < 5; d++) { LOOP_PAD(); p->cnt[vf][d] = 0; p->mask[vf][d] = 0xff; LOOP_PAD(); }
+    for (vf = NVF; vf < NVFX; vf++) { LOOP_PAD(); *vf_cnt(p, vf, 0) = 0; *vf_mask(p, vf, 0) = 0xff; LOOP_PAD(); }
     sf_emp_bits(ctx, emp_bits);
     for (i = 0; i < n; i++) {                           /* EMPRESS songs of our folders (the game's song list) */
         s32 s = ctx[0x1f8 + i];
@@ -318,6 +338,12 @@ void fold_build(u8 *ctx)
                         p->cnt[VF_EXH][0]++;
                         p->mask[VF_EXH][0] &= lm[d];
                     }
+                    {                                   /* its DJ LEVEL and clear lamp folders (in_vf) */
+                        u8 *sv = slot_save(k, mode, d);
+                        s32 g = sv[0xb] >> 4, f = VF_LAMP + lamp_folder(sv[0xf] >> 5);
+                        if (g < 8) { (*vf_cnt(p, VF_GRADE + g, 0))++; *vf_mask(p, VF_GRADE + g, 0) &= lm[d]; }
+                        (*vf_cnt(p, f, 0))++; *vf_mask(p, f, 0) &= lm[d];
+                    }
                 }
                 LOOP_PAD();
             }
@@ -353,7 +379,7 @@ s32 fold_count(u8 *ctx, s32 id, s32 diff)
     pool_t *p = pool_of(ctx, 0);
     s32 vf = vf_of(id), n;
     if (vf < 0 || !p || !I32(ctx + 0x2072c)) return g_count(ctx, id, diff);
-    n = p->cnt[vf][one_list(vf) ? 0 : dix(diff)];
+    n = *vf_cnt(p, vf, one_list(vf) ? 0 : dix(diff));
     if (vf >= VF_LEVEL) n += vf_game_count(ctx, vf, id, diff);
     if (!window_storage())return 0;
     return n > SONG_VIEW ? SONG_VIEW : n;
@@ -367,8 +393,8 @@ s32 fold_lamp(u8 *ctx, s32 id, s32 diff)
     u8 mask, *l;
     if (vf < 0 || !p) return g_lamp(ctx, id, diff);
     d = one_list(vf) ? 0 : dix(diff);
-    n = p->cnt[vf][d];
-    mask = p->mask[vf][d];
+    n = *vf_cnt(p, vf, d);
+    mask = *vf_mask(p, vf, d);
     if ((l = game_list(ctx, vf, dix(diff)))) {
         if (I32(l + 4)) mask &= l[8];
         n += I32(l + 4);
@@ -397,15 +423,25 @@ s32 exh_lamp_call(u8 *rec)
 /* jal site 0x19190c: column 2 lamp rows (folders 0x1f..0x24); HARD CLEAR (0x20) less its EX-HARD charts */
 s32 fold_total_lamp(u8 *ctx, s32 id, s32 diff)
 {
-    s32 n = fold_total(ctx, id, diff), e = 0, i, m;
+    s32 n = fold_total(ctx, id, diff), e = 0, i, m, smode = I32(ctx + 0x20724);
     u8 *l = ctx + 72000 + 1000, *sv;                  /* the game's HARD CLEAR list (FUN_00210d80: 0x11940 + 1000) */
+    pool_t *p = pool_of(ctx, 0);
     if (id != 0x20 || !remod_state[1]) return n;
     m = I32(l + 4);
     for (i = 0; i < m && i < 495; i++) {
-        sv = save_rec((s8)l[0x1f8 + i], I32(ctx + 0x20724), (s8)l[9 + i]);
+        s32 s = l[0x1f8 + i];
+        sv = s < FIRST ? save_rec(s, smode, (s8)l[9 + i]) : 0;
         if (sv && sv[0xf] >> 5 == 5 && (sv[0x1b] & 0x80)) e++;
         LOOP_PAD();
     }
+    if (p && I32(ctx + 0x2072c))                        /* added songs in HARD CLEAR (fold_total counts them) */
+        for (i = 0; i < (s32)sdb.n_new; i++) {
+            for (m = 0; m < 5; m++) {
+                if (in_vf(p, i, m, VF_EXH, 0, 0, smode)) e++;
+                LOOP_PAD();
+            }
+            LOOP_PAD();
+        }
     if (e > n) e = n;
     fold_exh[1] = e > 999 ? 999 : e;
     return n - e;

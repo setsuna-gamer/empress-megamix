@@ -377,12 +377,14 @@ DETAIL OPTION(옵션 화면에서 SELECT)을 사용할 수 있습니다. DETAIL 
 FAST/SLOW, F/S counters, Ghost)을 대체하며, ReMOD가 없으면 사용할 수 없습니다.
 일반 EMPRESS에서 ReMOD를 쓸 때와 다른 점:
 
+- DJ LEVEL별·클리어 램프별(FULL COMBO~NO CLEAR) 폴더에도 추가곡이 들어갑니다.
 - EX-HARD CLEAR 폴더는 FULL COMBO와 HARD CLEAR 사이에 있으며 추가곡도 들어갑니다.
   EX-HARD로 클리어하면 노랑/빨강 점멸 램프, ASSIST EASY 클리어는 ASSIST CLEAR가 됩니다.
   EXTREME VIEW의 폴더 클리어 현황에도 EX-HARD CLEAR 행이 있습니다(HARD CLEAR 수에는 포함되지 않음).
 - 판정 타이밍: 게임 본체 옵션의 값이 전체 기준값이며, ReMOD DETAIL의 값은 1P / 2P 각각의
   기준값에 대한 개별 조정입니다. 자동 조정은 해당 플레이어의 개별 조정만 바꿉니다.
   DP에서는 개별 조정이 좌우 공통의 하나입니다.
+  두 화면의 값은 같은 단위(0.1 = 1/10 프레임)이므로 같은 숫자면 같은 타이밍이며, 두 값을 더한 것이 적용됩니다.
 - DETAIL OPTION에서는 턴테이블로 항목을 고르고 건반으로 값을 바꿉니다.
   검은 건반은 위, 흰 건반은 아래로 이동하며 맨 위/맨 아래에서 멈춥니다.
 - 판정 내역(JUDGE 표시)에 FAST / SLOW 수도 표시됩니다(POOR와 CBRK 사이, ReMOD의 집계).

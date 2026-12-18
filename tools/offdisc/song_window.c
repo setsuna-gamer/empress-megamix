@@ -194,7 +194,7 @@ s32 fold_total(u8 *ctx,s32 id,s32 diff)
 {
     pool_t *p=pool_of(ctx,0);s32 vf=vf_of(id),n;
     if (vf<0 || !p || !I32(ctx+0x2072c))return g_count(ctx,id,diff);
-    n=p->cnt[vf][one_list(vf)?0:dix(diff)];
+    n=*vf_cnt(p,vf,one_list(vf)?0:dix(diff));
     if (vf>=VF_LEVEL)n+=vf_game_count(ctx,vf,id,diff);
     return n;
 }

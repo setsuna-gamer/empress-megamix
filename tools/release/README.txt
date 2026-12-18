@@ -388,12 +388,15 @@ These replace the former MOD MENU items (Floating Hi-Speed, Lock cover, LIFT,
 R-RANDOM, Adjustment timing, FAST/SLOW, F/S counters, Ghost). Without ReMOD they
 are unavailable. Differences from ReMOD on a normal EMPRESS disc:
 
+- The DJ LEVEL and clear lamp folders (FULL COMBO .. NO CLEAR) list added songs too.
 - The EX-HARD CLEAR folder sits between FULL COMBO and HARD CLEAR and lists added songs too.
   EX-HARD clears show a yellow/red flashing lamp; ASSIST EASY clears give ASSIST CLEAR.
   The EXTREME VIEW folder clear stats also show an EX-HARD CLEAR row (not counted in HARD CLEAR).
 - Timing: the game's own option (system options) is the base for everyone, and
   ReMOD's DETAIL value is each player's (1P / 2P) adjustment on top of it.
   Auto adjust changes only that player's adjustment. DP uses one adjustment.
+  Both screens count in the same unit (0.1 = 1/10 frame), so the same number on either
+  screen is the same timing; the two add up.
 - On DETAIL OPTION the turntable picks the item and the keys change its value:
   black keys move up, white keys move down. Values stop at the top and bottom.
 - The judge breakdown (judge display) also shows FAST / SLOW counts between POOR

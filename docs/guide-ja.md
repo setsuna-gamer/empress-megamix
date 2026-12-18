@@ -393,12 +393,14 @@ Adjustment timing、FAST/SLOW、F/S counters、Ghost）を置き換えます。
 ReMODを入れていない場合、これらの機能は使えません。
 通常のEMPRESSでReMODを使う場合との違いは以下のとおりです。
 
+- DJ LEVEL 別・クリアランプ別（FULL COMBO〜NO CLEAR）のフォルダにも追加曲が入ります。
 - EX-HARD CLEARフォルダはFULL COMBOとHARD CLEARの間にあり、追加曲も入ります。
   EX-HARDでクリアすると黄・赤の点滅ランプ、ASSIST EASYでのクリアはASSIST CLEARになります。
   EXTREME VIEW のフォルダのクリア状況にも EX-HARD CLEAR の行があります（HARD CLEAR の数には含みません）。
 - 判定タイミング: ゲーム本体のオプションの値が全体の標準値で、ReMOD の DETAIL の値は
   1P / 2P それぞれの、標準値に対する個別調整です。自動調整はそのプレイヤーの個別調整だけを変えます。
   DP では個別調整は左右共通の 1 つです。
+  どちらの画面の値も同じ単位（0.1 = 1/10 フレーム）で、同じ数字なら同じタイミングです。両方の値を足したものが効きます。
 - DETAIL OPTIONでは、ターンテーブルで項目を選び、鍵盤で値を変えます。
   黒鍵で上、白鍵で下に移動し、一番上・一番下で止まります（ループしません）。
 - 判定内訳（JUDGE 表示）に FAST / SLOW の数も出ます（POOR と CBRK の間、ReMOD の数え方）。

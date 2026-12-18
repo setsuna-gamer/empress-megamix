@@ -610,7 +610,7 @@ eighth_anim_hook:
         # strings/font/values; x420 clears the source gauge housing (ends416).
         # v0 is overwritten at the return site; all other live registers stay.
         # single judge breakdown (FUN_001f6600), the join after the layout pick (0x1f66f4 `andi v0,a0,0xff`, its
-        # delay slot `move a1,zero` stays): with ReMOD, its layout fix for the 0x218 layout (s3 7 -> 0x20, s5 9 -> -16),
+        # delay slot `move a1,zero` is cleared by the hook site, so it is redone below): with ReMOD, its layout fix for the 0x218 layout (s3 7 -> 0x20, s5 9 -> -16),
         # then s3 -= 0x20 / s5 += 0x20 so the five rows rise and CBRK (s3 + 0x1aa + s5) stays (fast_slow.c jfs_draw)
         .globl jfs_pos_hook
 jfs_pos_hook:
@@ -639,7 +639,7 @@ jfs_pos_hook:
         sw $2, %lo(jfs_on)($1)
         andi $2, $4, 0xff
         j 0x1f66fc
-        nop
+        move $5, $zero          # the replaced delay slot 0x1f66f8 (a1 = 0: PGREAT); the hook site's slot is cleared
 
         .globl judge_pos_hook
 judge_pos_hook:
@@ -917,6 +917,24 @@ vis_hook:
         jr $ra
         sltu $v0, $zero, $v0
 9:      j 0x1d8e30
+        nop
+
+        # 0x190c60 (folder panel, category line): FUN_001d8e80(save, id) gives the 0x25d7e0 index of the line
+        # above the caption ("version select", "play data select", ...); ids past 0x2b have none. Ours read
+        # like the EMPRESS folder (1), EX-HARD CLEAR like HARD CLEAR (0x20).
+        .globl fcat_hook
+fcat_hook:
+        li $at, EXH_FOLDER
+        bne $a1, $at, 1f
+        nop
+        li $a1, 0x20
+1:      addiu $at, $a1, -FOLD0
+        sltiu $at, $at, NFOLD
+        beq $at, $zero, 2f
+        nop
+        jr $ra
+        li $v0, 1
+2:      j 0x1d8e80
         nop
 
         # FUN_0021bf60 (menu widget: set folder ids) at 0x21bf80: memcpy into the relocated id array (+0x1a8)
@@ -1289,10 +1307,10 @@ vd_fio_reject_hook:
         .endm
         RESOURCE_RIVAL resource_rival_graph_a, 0x177750, 0x24020004, $v0, 0x240a0005, resource_graph_a_extra
         RESOURCE_RIVAL resource_rival_graph_write, 0x1778c0, 0x24030004, $v1, 0x240a0005, resource_graph_write_extra
-        RESOURCE_RIVAL resource_rival_reset, 0x177970, 0x24020004, $v0, 0x24030005, resource_zero
-        RESOURCE_RIVAL resource_rival_lamp_write, 0x1779f0, 0x24030004, $v1, 0x24090005, resource_zero
-        RESOURCE_RIVAL resource_rival_lamp_a, 0x177a60, 0x24020004, $v0, 0x24080005, resource_zero
-        RESOURCE_RIVAL resource_rival_score_a, 0x177ad0, 0x24020004, $v0, 0x24080005, resource_minus_one
+        RESOURCE_RIVAL resource_rival_reset, 0x177970, 0x24020004, $v0, 0x24030005, resource_reset_extra
+        RESOURCE_RIVAL resource_rival_lamp_write, 0x1779f0, 0x24030004, $v1, 0x24090005, resource_lamp_write_extra
+        RESOURCE_RIVAL resource_rival_lamp_a, 0x177a60, 0x24020004, $v0, 0x24080005, resource_lamp_a_extra
+        RESOURCE_RIVAL resource_rival_score_a, 0x177ad0, 0x24020004, $v0, 0x24080005, resource_score_a_extra
         RESOURCE_RIVAL resource_rival_graph_b, 0x179c30, 0x24030004, $v1, 0x24020005, resource_graph_b_absent
         RESOURCE_RIVAL resource_rival_lamp_b, 0x179dc0, 0x24030004, $v1, 0x24020005, resource_zero
         RESOURCE_RIVAL resource_rival_score_b, 0x179e50, 0x24030004, $v1, 0x24020005, resource_minus_one
@@ -1318,6 +1336,26 @@ resource_graph_write_extra:
         nop
         ASSET_HOOK pg_read_hook, pg_read_call
         ASSET_HOOK pg_write_hook, pg_write_call
+        # The rest of table A's record for added songs: best score (0x177ad0,
+        # -1 none), byte +0x0e read/write (0x177a60 / 0x1779f0) and reset (0x177970).
+        .macro RESOURCE_A_EXTRA name, hook, none
+\name:
+        beq $a0, $zero, \none
+        nop
+        sltiu $at, $a1, E16_RESOURCE_SONGS
+        bne $at, $zero, \none
+        nop
+        j \hook
+        nop
+        .endm
+        RESOURCE_A_EXTRA resource_score_a_extra, pg_score_hook, resource_minus_one
+        RESOURCE_A_EXTRA resource_lamp_a_extra, pg_lamp_hook, resource_zero
+        RESOURCE_A_EXTRA resource_lamp_write_extra, pg_lamp_write_hook, resource_zero
+        RESOURCE_A_EXTRA resource_reset_extra, pg_reset_hook, resource_zero
+        ASSET_HOOK pg_score_hook, pg_score_call
+        ASSET_HOOK pg_lamp_hook, pg_lamp_call
+        ASSET_HOOK pg_lamp_write_hook, pg_lamp_write_call
+        ASSET_HOOK pg_reset_hook, pg_reset_call
 
         # SUDDEN+ position per song (0x19b530 read / 0x19b620 write; a1 song).
         # Songs 0..98 run the native body after its sign test; added songs (alias

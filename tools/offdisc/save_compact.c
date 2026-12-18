@@ -123,18 +123,81 @@ static void pg_flush(void)
     if(pg_pending_on && !pg_busy()){pg_store(pg_pending);pg_pending_on=0;}
 }
 /* 0x177750 for songs >= 99: a=table b=song c=style(0 SP,1 DP) d=difficulty
- * e=56 cumulative EX gains f=best EX score (-1 none). 1 when present. */
+ * e=60 cumulative EX gains (like the native reader: 56 in its loop, then 4)
+ * f=best EX score (-1 none). 1 when present. */
 unsigned long long pg_read_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,
                                 unsigned long long e,unsigned long long f)
 {
     u16 *gain=(u16 *)(unsigned long)(u32)e;short *best=(short *)(unsigned long)(u32)f;
-    const u8 *id=(u32)c<2?chart_identity((s32)b,(s32)c,(s32)d):0,*r;u32 i,t=0;(void)a;
+    const u8 *id=(u32)c<2?chart_identity((s32)b,(s32)c,(s32)d):0,*r;u32 i,t=0;
+    /* only the player's own table (0x177da0: *(0x7945e0)+8); the rival ghost
+     * tables (0x177d60) have nothing for added songs */
+    if((u32)a!=*(volatile u32 *)(unsigned long)0x7945e0u+8u)id=0;
     pg_flush();
     r=id?pg_lookup(id):0;
     if(!r || pg_best(r)<0){if(gain)gain[0]=0;if(best)*best=-1;return 0;}
-    if(gain)for(i=0;i<56;i++){t+=r[20+i];gain[i]=(u16)t;LOOP_PAD();}
+    if(gain)for(i=0;i<60;i++){t+=r[20+i];gain[i]=(u16)t;LOOP_PAD();}
     if(best)*best=(short)pg_best(r);
     return 1;
+}
+/* The chart of a call on the player's own graph table (a), or 0. */
+static const u8 *pg_own(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d)
+{
+    if((u32)a!=*(volatile u32 *)(unsigned long)0x7945e0u+8u || (u32)c>=2)return 0;
+    return chart_identity((s32)b,(s32)c,(s32)d);
+}
+/* Store one entry now, or after the running SAVE (one waiting slot, like before). */
+static void pg_put(const u8 *entry)
+{
+    if(pg_busy()){ps_copy(pg_pending,entry,PG_STRIDE);pg_pending_on=1;}
+    else pg_store(entry);
+}
+/* The stored entry of a chart, or a fresh one without a graph (best -1). */
+static void pg_load(u8 *entry,const u8 *id)
+{
+    const u8 *r=pg_lookup(id);
+    if(r){ps_copy(entry,r,PG_STRIDE);return;}
+    pc_zero(entry,PG_STRIDE);ps_copy(entry,id,16);entry[18]=entry[19]=0xff;
+}
+/* The rest of the native record API for added songs (they returned "none" and
+ * dropped writes, so the game never saw a MY BEST of an added song although
+ * its graph was kept: no MYBEST row and no best bar in play, FIRST TRY).
+ * 0x177ad0: best EX score of the graph record (+0x10), -1 none. Read by the
+ * play screen (0x203b68, 0x1f017c, 0x1f0360), option target list, MUSIC
+ * RECORDS and the select screen. */
+unsigned long long pg_score_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d)
+{
+    const u8 *id=pg_own(a,b,c,d),*r;
+    pg_flush();
+    r=id?pg_lookup(id):0;
+    return (unsigned long long)(long long)(r?pg_best(r):-1);
+}
+/* 0x177a60: the record's byte +0x0e (written with the result, 0x1779f0). */
+unsigned long long pg_lamp_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d)
+{
+    const u8 *id=pg_own(a,b,c,d),*r;
+    pg_flush();
+    r=id?pg_lookup(id):0;
+    return r?r[16]:0;
+}
+/* 0x1779f0: e = the new byte +0x0e. */
+unsigned long long pg_lamp_write_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d,
+                                      unsigned long long e)
+{
+    const u8 *id=pg_own(a,b,c,d);u8 entry[PG_STRIDE];
+    if(!id)return 0;
+    pg_flush();pg_load(entry,id);entry[16]=(u8)e;pg_put(entry);
+    return 0;
+}
+/* 0x177970: clear the record (+0x0e/+0x0f 0, best -1, no gains), like the native. */
+unsigned long long pg_reset_call(unsigned long long a,unsigned long long b,unsigned long long c,unsigned long long d)
+{
+    const u8 *id=pg_own(a,b,c,d);u8 entry[PG_STRIDE];
+    if(!id)return 0;
+    pg_flush();
+    if(!pg_lookup(id))return 0;
+    pc_zero(entry,PG_STRIDE);ps_copy(entry,id,16);entry[18]=entry[19]=0xff;pg_put(entry);
+    return 0;
 }
 /* 0x1778c0 for songs >= 99: e=60 per-segment gains, f=EX score. Like the
  * native writer, keep the stored graph when the new score is lower. */
@@ -147,8 +210,7 @@ unsigned long long pg_write_call(unsigned long long a,unsigned long long b,unsig
     if((old=pg_lookup(id))){if((short)f<pg_best(old))return 0;ps_copy(entry,old,PG_STRIDE);}
     else pc_zero(entry,PG_STRIDE);
     ps_copy(entry,id,16);entry[18]=(u8)f;entry[19]=(u8)(f>>8);ps_copy(entry+20,(const u8 *)(unsigned long)(u32)e,60);
-    if(pg_busy()){ps_copy(pg_pending,entry,PG_STRIDE);pg_pending_on=1;}
-    else pg_store(entry);
+    pg_put(entry);
     return 0;
 }
 /* SUDDEN+ positions of songs outside the native 99-song table. The native
@@ -224,8 +286,12 @@ unsigned long long cv_write_call(unsigned long long a,unsigned long long b,unsig
     return 0;
 }
 /* Judge timing adjust: the native option value (signed byte *(0x7945b4)+0x97,
- * -100..100 = 1/20 frame, set by the system options) is the base for every
- * player, and ReMOD's DETAIL item is each player's own adjustment on top of it.
+ * -50..50, set by the system options) is the base for every player, and
+ * ReMOD's DETAIL item is each player's own adjustment on top of it. The game
+ * shows and uses its value in 1/10 frame (shown /10 with %+.1f at 0x1bf454; its
+ * timing check plays it as (v+10)*0.1 frame at 0x1e7c28), ReMOD in 1/20 frame
+ * (0xf51d0 divides by 20), so the base counts twice in ReMOD's units: the same
+ * number on both screens is the same timing.
  * The adjustments live in an optional MP_JUDGE section (entry: side, value,
  * JT_REL, spare); a missing side is 0. Entries without JT_REL come from the
  * build where the byte was 1P's value and the entry 2P's absolute value: they
@@ -248,7 +314,7 @@ static s32 jt_clamp(s32 v){return v>100?100:v<-100?-100:v;}
 static s32 jt_base(void)
 {
     s32 v=*(volatile signed char *)(unsigned long)(*(volatile u32 *)(unsigned long)0x7945b4u+0x97u);
-    return v>=-100 && v<=100?v:0;   /* like ReMOD: out of range plays as 0 */
+    return jt_clamp(v*2);   /* 1/10 frame -> ReMOD's 1/20 (an older ReMOD wrote up to +-100 here: +-5 frames) */
 }
 static void jt_flush(void)
 {

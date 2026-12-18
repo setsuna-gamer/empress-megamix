@@ -263,6 +263,9 @@ for _va,_original,_name in (
 HOOKS[0x153fec]=(JAL(0x1003f0),'jal','gsm_menu_hook')
 # ReMOD judge display: FAST / SLOW rows in the single judge breakdown (songdb.S jfs_pos_hook, fast_slow.c jfs_draw)
 HOOKS[0x1f66f4]=(0x308200ff,'j','jfs_pos_hook')
+# フォルダ情報パネルの分類の見出し（FUN_001d8e80 の結果で 0x25d7e0 の表を引く）: 追加フォルダ（ID 59..）にも
+# 「バージョン別選択」、EX-HARD CLEAR に HARD CLEAR と同じ「プレーデータ選択」（songdb.S fcat_hook）
+HOOKS[0x190c60]=(JAL(0x1d8e80),'jal','fcat_hook')
 HOOKS[0x1f66f8]=(0x0000282d,None,None)
 HOOKS[0x1a112c]=(JAL(0x204980),'jal','gsm_count_hook')
 HOOKS[0x1a1154]=(JAL(0x204920),'jal','gsm_sample_hook')
