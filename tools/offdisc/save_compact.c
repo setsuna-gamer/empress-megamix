@@ -286,12 +286,12 @@ unsigned long long cv_write_call(unsigned long long a,unsigned long long b,unsig
     return 0;
 }
 /* Judge timing adjust: the native option value (signed byte *(0x7945b4)+0x97,
- * -50..50, set by the system options) is the base for every player, and
- * ReMOD's DETAIL item is each player's own adjustment on top of it. The game
- * shows and uses its value in 1/10 frame (shown /10 with %+.1f at 0x1bf454; its
- * timing check plays it as (v+10)*0.1 frame at 0x1e7c28), ReMOD in 1/20 frame
- * (0xf51d0 divides by 20), so the base counts twice in ReMOD's units: the same
- * number on both screens is the same timing.
+ * set by the system options) is the base for every player, and ReMOD's DETAIL
+ * item is each player's own adjustment on top of it. With ReMOD the native
+ * timing check does not use the byte (ReMOD makes 0x1e7c3c `addiu s0,zero,10`),
+ * only ReMOD's offset plays, and ReMOD kept its own value in this byte: the base
+ * counts once, in ReMOD's unit. Doubling it (as v1.3.5 did) played twice the
+ * offset the player had tuned.
  * The adjustments live in an optional MP_JUDGE section (entry: side, value,
  * JT_REL, spare); a missing side is 0. Entries without JT_REL come from the
  * build where the byte was 1P's value and the entry 2P's absolute value: they
@@ -314,7 +314,7 @@ static s32 jt_clamp(s32 v){return v>100?100:v<-100?-100:v;}
 static s32 jt_base(void)
 {
     s32 v=*(volatile signed char *)(unsigned long)(*(volatile u32 *)(unsigned long)0x7945b4u+0x97u);
-    return jt_clamp(v*2);   /* 1/10 frame -> ReMOD's 1/20 (an older ReMOD wrote up to +-100 here: +-5 frames) */
+    return jt_clamp(v);     /* already in ReMOD's unit (ReMOD itself kept its value in this byte) */
 }
 static void jt_flush(void)
 {

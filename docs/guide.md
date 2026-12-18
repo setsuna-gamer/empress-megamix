@@ -399,7 +399,7 @@ are unavailable. Differences from ReMOD on a normal EMPRESS disc:
 - Timing: the game's own option (system options) is the base for everyone, and
   ReMOD's DETAIL value is each player's (1P / 2P) adjustment on top of it.
   Auto adjust changes only that player's adjustment. DP uses one adjustment.
-  Both screens count in the same unit (0.1 = 1/10 frame), so the same number on either
+  Both screens count in the same unit, so the same number on either
   screen is the same timing; the two add up.
 - On DETAIL OPTION the turntable picks the item and the keys change its value:
   black keys move up, white keys move down. Values stop at the top and bottom.
